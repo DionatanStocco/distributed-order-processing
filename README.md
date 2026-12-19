@@ -4,7 +4,7 @@ An educational order processing platform exploring reliable asynchronous workflo
 
 ## Current status
 
-The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders are saved with an outbox event that is published to Kafka. Orders remain `PENDING` until the saga and downstream services are implemented.
+The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders are saved with an outbox event that is published to Kafka. The inventory service handles reservation and release commands with its own database. Orders remain `PENDING` until saga orchestration connects the services.
 
 ## Architecture
 
@@ -14,11 +14,17 @@ The order service owns the order database and publishes `OrderSubmitted` events 
 
 Requirements are JDK 21, Docker with Compose, and an internet connection for the first Maven build.
 
-Start PostgreSQL and Kafka before running the application locally. Compose also creates the event topic.
+Start PostgreSQL and Kafka before running the order application locally. Compose also creates the event topics.
+
+Compose uses the project name `distributed-order-processing`. Older runs made under the default name `project` retain their original volumes. Stop any old containers using the same host ports before starting this stack. Existing volumes are not migrated automatically.
+
+If port 9092 is occupied, set `$env:KAFKA_HOST_PORT='19092'` in PowerShell before starting Compose. For applications running directly on the host, also set `$env:KAFKA_BOOTSTRAP_SERVERS='localhost:19092'`. Compose services continue to use `kafka:19092` internally.
 
 ```bash
 docker compose up -d postgres kafka kafka-init
 ```
+
+To run the inventory service in a separate terminal, start its database with `docker compose up -d inventory-postgres` and run `sh ./mvnw -pl services/inventory-service spring-boot:run` on Linux or macOS. On Windows use `.\mvnw.cmd -pl services/inventory-service spring-boot:run`. Alternatively, `docker compose up --build` starts both services and their dependencies.
 
 On Linux or macOS, run:
 
@@ -68,8 +74,10 @@ The Maven `verify` command runs HTTP, PostgreSQL and Kafka integration tests. Te
 
 `OrderSubmitted` version 1 is sent to `orders.submitted.v1` with the order ID as the Kafka key. See the [JSON schema](docs/contracts/order-submitted-v1.schema.json). Publication can be repeated after a crash. Consumers must deduplicate using `eventId` and protect their own business operations.
 
+Inventory consumes `ReserveInventory` and `ReleaseInventory` from `inventory.commands.v1` and publishes results to `inventory.outcomes.v1`. The order saga will issue these commands in a later stage. For a local demonstration, see [Inventory commands](docs/inventory.md).
+
 ## Roadmap
 
-Next steps include inventory and payment simulation, saga compensation, recovery, observability and an operational dashboard.
+Next steps include payment simulation, saga compensation, recovery, observability and an operational dashboard.
 
 This project uses synthetic data for learning and is not a production payment platform.

@@ -26,6 +26,6 @@ WHERE event_id = '<event-id>' AND failed_at IS NOT NULL AND published_at IS NULL
 
 ## Local Kafka
 
-Compose runs a single broker with replication factor 1 for the local demo. The `kafka-init` service creates `orders.submitted.v1` with three partitions. Host applications connect to `localhost:9092`, and Compose services connect to `kafka:19092`. Set `KAFKA_BOOTSTRAP_SERVERS` to override the host address. The broker uses plaintext connections and is intended for local use. Its data is ephemeral when the container is removed.
+Compose runs a single broker with replication factor 1 for the local demo. The `kafka-init` service creates the event and inventory topics. Host applications connect to `localhost:9092`, and Compose services connect to `kafka:19092`. Set `KAFKA_HOST_PORT` before starting Compose to change the host port. Set `KAFKA_BOOTSTRAP_SERVERS` to the matching address when running applications on the host. The broker uses plaintext connections and is intended for local use. Its data is ephemeral when the container is removed.
 
 Version 1 uses the [event schema](contracts/order-submitted-v1.schema.json). Add optional fields compatibly. Changes to existing field meanings or required fields need a new version and migration plan.

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Inventory command version 1",
+  "type": "object",
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "correlationId", "causationId", "orderId", "payload"],
+  "properties": {
+    "eventId": {"type": "string", "format": "uuid"},
+    "eventType": {"enum": ["ReserveInventory", "ReleaseInventory"]},
+    "schemaVersion": {"const": 1},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "correlationId": {"type": "string", "format": "uuid"},
+    "causationId": {"type": ["string", "null"], "format": "uuid"},
+    "orderId": {"type": "string", "format": "uuid"},
+    "payload": {"type": "object"}
+  },
+  "allOf": [{
+    "if": {"properties": {"eventType": {"const": "ReserveInventory"}}},
+    "then": {"properties": {"payload": {
+      "required": ["items"],
+      "properties": {"items": {
+        "type": "array", "minItems": 1, "maxItems": 100,
+        "items": {"type": "object", "required": ["sku", "quantity"], "properties": {
+          "sku": {"type": "string", "pattern": "^[A-Z0-9_-]{1,64}$"},
+          "quantity": {"type": "integer", "minimum": 1, "maximum": 1000}
+        }}
+      }}
+    }}},
+    "else": {"properties": {"payload": {"properties": {"items": {"type": ["array", "null"], "maxItems": 0}}}}}
+  }]
+}

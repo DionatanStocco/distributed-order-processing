@@ -14,4 +14,4 @@ Use independently deployable services in a Maven monorepo. The order service wil
 
 ## Consequences
 
-The design allows independent ownership and explicit recovery, with additional operational complexity and eventual consistency. The order service now persists submitted events in its local transaction and publishes them through a polling relay. Delivery may be repeated, so consumers must be idempotent. Saga orchestration and consumer inboxes are planned for later stages.
+The design allows independent ownership and explicit recovery, with additional operational complexity and eventual consistency. The order service persists submitted events in its local transaction and publishes them through a polling relay. The inventory service records commands in an inbox and commits stock changes and outcomes in its own database. Delivery may be repeated, so consumers must be idempotent. Saga orchestration remains planned.

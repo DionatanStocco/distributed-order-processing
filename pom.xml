@@ -19,5 +19,6 @@
     </properties>
     <modules>
         <module>services/order-service</module>
+        <module>services/inventory-service</module>
     </modules>
 </project>
