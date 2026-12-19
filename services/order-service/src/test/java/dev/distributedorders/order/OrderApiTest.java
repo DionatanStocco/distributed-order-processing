@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "outbox.relay.enabled=false")
 class OrderApiTest extends PostgresIntegrationTest {
     private static final String BODY = """
             {"currency":"BRL","items":[{"sku":"BOOK_1","quantity":2,"unitPrice":19.90}]}

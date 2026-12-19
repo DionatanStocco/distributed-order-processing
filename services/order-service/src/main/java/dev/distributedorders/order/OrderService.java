@@ -18,9 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class OrderService {
     private final OrderRepository repository;
+    private final OutboxRepository outbox;
 
-    OrderService(OrderRepository repository) {
+    OrderService(OrderRepository repository, OutboxRepository outbox) {
         this.repository = repository;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -39,10 +41,15 @@ class OrderService {
                 .map(item -> item.unitPrice().multiply(BigDecimal.valueOf(item.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         var id = UUID.randomUUID();
-        if (!repository.insert(id, key, hash, request, total, Instant.now())) {
+        boolean created = repository.insert(id, key, hash, request, total, Instant.now());
+        if (!created) {
             id = repository.findIdByKeyAndCheckHash(key, hash).orElseThrow();
         }
-        return repository.findById(id).orElseThrow();
+        var order = repository.findById(id).orElseThrow();
+        if (created) {
+            outbox.enqueue(OrderSubmittedEvent.from(order));
+        }
+        return order;
     }
 
     @Transactional(readOnly = true)

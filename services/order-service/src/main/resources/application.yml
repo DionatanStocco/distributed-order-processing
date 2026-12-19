@@ -5,6 +5,24 @@ spring:
     url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5432/orders}
     username: ${ORDER_DB_USER:orders}
     password: ${ORDER_DB_PASSWORD:orders-local}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 10000
+        linger.ms: 0
+outbox:
+  relay:
+    enabled: ${OUTBOX_RELAY_ENABLED:true}
+    delay-ms: 1000
 management:
   endpoints:
     web:

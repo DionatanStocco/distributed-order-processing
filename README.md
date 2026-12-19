@@ -4,20 +4,20 @@ An educational order processing platform exploring reliable asynchronous workflo
 
 ## Current status
 
-The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders remain `PENDING` until asynchronous processing is implemented. Messaging, inventory, payments and the operations dashboard are planned for later stages.
+The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders are saved with an outbox event that is published to Kafka. Orders remain `PENDING` until the saga and downstream services are implemented.
 
 ## Architecture
 
-The order service is the first independently deployable module. The target architecture uses Kafka to exchange commands and outcomes with inventory and payment services. See [ADR 0001](docs/adr/0001-service-architecture.md) for the decision and trade-offs.
+The order service owns the order database and publishes `OrderSubmitted` events through a polling outbox. The target architecture uses Kafka to exchange commands and outcomes with inventory and payment services. See [ADR 0001](docs/adr/0001-service-architecture.md) and [Outbox operations](docs/outbox.md).
 
 ## Getting started
 
 Requirements are JDK 21, Docker with Compose, and an internet connection for the first Maven build.
 
-Start PostgreSQL before running the application locally.
+Start PostgreSQL and Kafka before running the application locally. Compose also creates the event topic.
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres kafka kafka-init
 ```
 
 On Linux or macOS, run:
@@ -62,10 +62,14 @@ Keys are global within this local demo. Items must have unique uppercase SKUs, q
 
 ## Testing
 
-The Maven `verify` command runs HTTP and PostgreSQL integration tests on random ports. Testcontainers starts PostgreSQL automatically and requires a working Docker runtime. GitHub Actions runs the same build with Java 21. For an isolated external test database, set `TEST_DATABASE_URL`, `TEST_DATABASE_USER` and `TEST_DATABASE_PASSWORD` before running Maven. Flyway will apply migrations to that database.
+The Maven `verify` command runs HTTP, PostgreSQL and Kafka integration tests. Testcontainers requires a working Docker runtime. GitHub Actions runs the same build with Java 21. For the HTTP tests, an isolated external database can be configured with `TEST_DATABASE_URL`, `TEST_DATABASE_USER` and `TEST_DATABASE_PASSWORD`. The Kafka tests still use containers.
+
+## Events
+
+`OrderSubmitted` version 1 is sent to `orders.submitted.v1` with the order ID as the Kafka key. See the [JSON schema](docs/contracts/order-submitted-v1.schema.json). Publication can be repeated after a crash. Consumers must deduplicate using `eventId` and protect their own business operations.
 
 ## Roadmap
 
-Next steps include transactional outbox and Kafka messaging, inventory and payment simulation, saga compensation, recovery, observability and an operational dashboard.
+Next steps include inventory and payment simulation, saga compensation, recovery, observability and an operational dashboard.
 
 This project uses synthetic data for learning and is not a production payment platform.
