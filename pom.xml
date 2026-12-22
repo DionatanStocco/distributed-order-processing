@@ -18,6 +18,7 @@
         <java.version>21</java.version>
     </properties>
     <modules>
+        <module>libraries/messaging-recovery</module>
         <module>services/order-service</module>
         <module>services/inventory-service</module>
         <module>services/payment-service</module>

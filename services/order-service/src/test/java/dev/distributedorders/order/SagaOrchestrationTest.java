@@ -29,6 +29,7 @@ class SagaOrchestrationTest extends PostgresIntegrationTest {
     @Autowired NotificationDelivery notifications;
     @Autowired ReconciliationQueue queue;
     @Autowired ObjectMapper mapper;
+    @Autowired RecoveryMonitor monitor;
 
     @Test
     void confirmsAndIgnoresDuplicateAndStaleOutcomes() {
@@ -115,16 +116,38 @@ class SagaOrchestrationTest extends PostgresIntegrationTest {
         try {
             String url = "http://127.0.0.1:" + server.getAddress().getPort();
             due(id);
-            new PaymentReconciler(queue, saga, mapper, url).reconcile();
+            try (var reconciler = new PaymentReconciler(queue, saga, mapper, url)) {
+                reconciler.reconcile();
+            }
             assertThat(orders.find(id).status()).isEqualTo(OrderStatus.PAYMENT_PENDING);
             available.set(true);
             due(id);
-            new PaymentReconciler(queue, saga, mapper, url).reconcile();
+            try (var reconciler = new PaymentReconciler(queue, saga, mapper, url)) {
+                reconciler.reconcile();
+            }
             assertThat(orders.find(id).status()).isEqualTo(OrderStatus.CONFIRMED);
             assertThat(count(id, "OrderConfirmed")).isEqualTo(1);
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void recordsAndResolvesStalledCompensation() {
+        var id = create();
+        accept(submitted(id));
+        accept(outcome(id, command(id), "InventoryReserved"));
+        accept(outcome(id, command(id), "PaymentDeclined"));
+        jdbc.update("UPDATE order_sagas SET updated_at = now() - interval '1 minute' WHERE order_id = ?", id);
+        monitor.inspect();
+        assertThat(jdbc.queryForObject("""
+                SELECT resolved_at IS NULL FROM recovery_incidents WHERE order_id = ? AND kind = 'COMPENSATION_STALLED'
+                """, Boolean.class, id)).isTrue();
+        accept(outcome(id, command(id), "InventoryReleased"));
+        monitor.inspect();
+        assertThat(jdbc.queryForObject("""
+                SELECT resolved_at IS NOT NULL FROM recovery_incidents WHERE order_id = ? AND kind = 'COMPENSATION_STALLED'
+                """, Boolean.class, id)).isTrue();
     }
 
     private void due(UUID id) {

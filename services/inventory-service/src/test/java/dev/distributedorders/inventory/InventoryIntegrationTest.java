@@ -38,7 +38,8 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = "inventory.outbox.enabled=false")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {"inventory.outbox.enabled=false", "spring.datasource.hikari.connection-timeout=2000"})
 class InventoryIntegrationTest {
     private static final AtomicLong OFFSET = new AtomicLong();
 
@@ -50,6 +51,7 @@ class InventoryIntegrationTest {
             KAFKA.start();
             try (var admin = Admin.create(Map.of("bootstrap.servers", KAFKA.getBootstrapServers()))) {
                 admin.createTopics(List.of(new NewTopic(InventoryMessages.COMMAND_TOPIC, 1, (short) 1),
+                        new NewTopic(InventoryMessages.COMMAND_TOPIC + ".dlt", 1, (short) 1),
                         new NewTopic(InventoryMessages.OUTCOME_TOPIC, 1, (short) 1))).all().get(30, TimeUnit.SECONDS);
             } catch (Exception e) {
                 throw new IllegalStateException("Cannot create test topics", e);
@@ -96,6 +98,80 @@ class InventoryIntegrationTest {
         assertThat(count("SELECT count(*) FROM reservations WHERE status = 'RESERVED'")).isEqualTo(10);
         assertThat(count("SELECT count(*) FROM reservations WHERE status = 'REJECTED'")).isEqualTo(10);
         assertThat(count("SELECT count(*) FROM inventory_outbox")).isEqualTo(20);
+    }
+
+    @Test
+    void malformedCommandGoesToDeadLetterWithSourceMetadata() throws Exception {
+        var key = UUID.randomUUID().toString();
+        kafka.send(InventoryMessages.COMMAND_TOPIC, key, "{broken").get(15, TimeUnit.SECONDS);
+        var dead = deadLetter(key);
+        assertThat(dead.value()).isEqualTo("{broken");
+        assertThat(new String(dead.headers().lastHeader("source-topic").value(), java.nio.charset.StandardCharsets.UTF_8))
+                .isEqualTo(InventoryMessages.COMMAND_TOPIC);
+        assertThat(count("SELECT count(*) FROM rejected_messages")).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void failedCompensationCanBeReplayedWithoutReleasingTwice() throws Exception {
+        var order = UUID.randomUUID();
+        process(reserve(order, new Item("BOOK_1", 2)));
+        var release = release(order);
+        var json = mapper.writeValueAsString(release);
+        jdbc.execute("ALTER TABLE inventory_outbox ADD CONSTRAINT test_release_failure CHECK (false) NOT VALID");
+        try {
+            kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
+            deadLetter(order.toString());
+        } finally {
+            jdbc.execute("ALTER TABLE inventory_outbox DROP CONSTRAINT test_release_failure");
+        }
+        assertThat(stock("BOOK_1")).isEqualTo(98);
+        kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
+        kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
+        await(() -> stock("BOOK_1") == 100);
+        assertThat(count("SELECT count(*) FROM inventory_outbox")).isEqualTo(2);
+    }
+
+    @Test
+    void databaseOutageLeavesCommandRecoverable() throws Exception {
+        var order = UUID.randomUUID();
+        var json = mapper.writeValueAsString(reserve(order, new Item("BOOK_1", 3)));
+        String database = Infrastructure.POSTGRES.getDatabaseName();
+        String adminUrl = Infrastructure.POSTGRES.getJdbcUrl().replace("/" + database, "/postgres");
+        try (var admin = java.sql.DriverManager.getConnection(adminUrl, Infrastructure.POSTGRES.getUsername(),
+                Infrastructure.POSTGRES.getPassword()); var statement = admin.createStatement()) {
+            statement.execute("ALTER DATABASE \"" + database + "\" ALLOW_CONNECTIONS false");
+            try {
+                statement.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '" + database + "'");
+                kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
+                deadLetter(order.toString());
+            } finally {
+                statement.execute("ALTER DATABASE \"" + database + "\" ALLOW_CONNECTIONS true");
+            }
+        }
+        kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
+        await(() -> stock("BOOK_1") == 97);
+        kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
+        assertThat(count("SELECT count(*) FROM inventory_outbox")).isEqualTo(1);
+    }
+
+    private org.apache.kafka.clients.consumer.ConsumerRecord<String, String> deadLetter(String key) throws Exception {
+        var config = Map.<String, Object>of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, Infrastructure.KAFKA.getBootstrapServers(),
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        try (var consumer = new KafkaConsumer<String, String>(config)) {
+            var partition = new TopicPartition(InventoryMessages.COMMAND_TOPIC + ".dlt", 0);
+            consumer.assign(List.of(partition));
+            consumer.seekToBeginning(List.of(partition));
+            long deadline = System.nanoTime() + Duration.ofSeconds(45).toNanos();
+            while (System.nanoTime() < deadline) {
+                for (var record : consumer.poll(Duration.ofMillis(500))) {
+                    if (key.equals(record.key())) return record;
+                }
+            }
+        }
+        throw new AssertionError("Dead letter not received for " + key);
     }
 
     @Test

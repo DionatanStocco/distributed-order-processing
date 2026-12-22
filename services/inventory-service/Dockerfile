@@ -3,6 +3,7 @@ WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 COPY services/ services/
+COPY libraries/ libraries/
 RUN sh ./mvnw --batch-mode -pl services/inventory-service -am package -DskipTests
 
 FROM eclipse-temurin:21-jre

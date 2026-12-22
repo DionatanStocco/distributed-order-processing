@@ -15,3 +15,5 @@ Use independently deployable services in a Maven monorepo. The order service orc
 ## Consequences
 
 The design allows independent ownership and explicit recovery, with additional operational complexity and eventual consistency. The order service persists transitions and commands in one local transaction. Inventory and payment record commands in their own inboxes and commit business changes and outcomes in their own databases. Payment persists one simulated operation per order and exposes its current state for reconciliation. Delivery may be repeated, so consumers must be idempotent. See [Saga operations](../saga.md) for timeout and compensation behavior.
+
+Consumers retry transient failures twice before publishing the original record to its source topic's `.dlt` topic. Invalid envelopes go directly to the dead-letter topic after recording evidence. Recovery requires an acknowledged DLT publication before the source offset is committed. Operators can preview and audit replay as described in the [Recovery runbook](../failure-recovery.md).

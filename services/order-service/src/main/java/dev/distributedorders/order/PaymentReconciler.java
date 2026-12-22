@@ -1,6 +1,7 @@
 package dev.distributedorders.order;
 
 import dev.distributedorders.order.SagaMessages.Incoming;
+import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -24,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 @ConditionalOnProperty(name = "saga.messaging.enabled", havingValue = "true", matchIfMissing = true)
-class PaymentReconciler {
+class PaymentReconciler implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(PaymentReconciler.class);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final ReconciliationQueue queue;
@@ -74,6 +75,12 @@ class PaymentReconciler {
     }
 
     record PaymentView(UUID orderId, BigDecimal amount, String currency, String status) {}
+
+    @Override
+    @PreDestroy
+    public void close() {
+        http.close();
+    }
 }
 
 @Service

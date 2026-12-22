@@ -80,6 +80,6 @@ Payment consumes `ProcessPayment` from `payment.commands.v1` and publishes resul
 
 ## Roadmap
 
-The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. Next steps include failure recovery, observability and an operational dashboard.
+The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. Next steps include observability and an operational dashboard.
 
 This project uses synthetic data for learning and is not a production payment platform.

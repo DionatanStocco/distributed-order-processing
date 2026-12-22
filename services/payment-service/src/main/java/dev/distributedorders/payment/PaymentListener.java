@@ -1,5 +1,6 @@
 package dev.distributedorders.payment;
 
+import dev.distributedorders.recovery.InvalidMessageException;
 import dev.distributedorders.payment.PaymentMessages.Command;
 import dev.distributedorders.payment.PaymentMessages.Source;
 import java.math.RoundingMode;
@@ -35,8 +36,7 @@ class PaymentListener {
             validate(command, record.key());
         } catch (JacksonException | IllegalArgumentException | ArithmeticException e) {
             processor.quarantine(source, "Invalid payment command");
-            acknowledgment.acknowledge();
-            return;
+            throw new InvalidMessageException("Invalid payment command", e);
         }
         processor.process(command, source);
         acknowledgment.acknowledge();

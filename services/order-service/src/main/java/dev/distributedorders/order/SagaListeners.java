@@ -1,5 +1,7 @@
 package dev.distributedorders.order;
 
+import dev.distributedorders.recovery.InvalidMessageException;
+import dev.distributedorders.recovery.RecoveryPolicy;
 import dev.distributedorders.order.SagaMessages.Incoming;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -14,6 +16,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 import org.springframework.util.backoff.FixedBackOff;
@@ -23,11 +26,8 @@ import tools.jackson.databind.ObjectMapper;
 @Configuration
 class SagaKafkaConfiguration {
     @Bean
-    DefaultErrorHandler sagaErrorHandler() {
-        var handler = new DefaultErrorHandler(new FixedBackOff(1000L, FixedBackOff.UNLIMITED_ATTEMPTS));
-        handler.setClassifications(Map.of(Exception.class, true), true);
-        handler.setAckAfterHandle(false);
-        return handler;
+    DefaultErrorHandler sagaErrorHandler(KafkaTemplate<String, String> kafka) {
+        return RecoveryPolicy.create(kafka);
     }
 }
 
@@ -59,8 +59,7 @@ class SagaListener {
             }
         } catch (JacksonException | IllegalArgumentException e) {
             evidence.reject(record, "Invalid saga message");
-            ack.acknowledge();
-            return;
+            throw new InvalidMessageException("Invalid saga message", e);
         }
         saga.accept(event, fingerprint(record.value()));
         ack.acknowledge();

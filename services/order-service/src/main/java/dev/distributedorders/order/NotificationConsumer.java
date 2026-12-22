@@ -1,5 +1,6 @@
 package dev.distributedorders.order;
 
+import dev.distributedorders.recovery.InvalidMessageException;
 import dev.distributedorders.order.SagaMessages.Incoming;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -38,8 +39,7 @@ class NotificationConsumer {
             }
         } catch (JacksonException | IllegalArgumentException | NullPointerException e) {
             evidence.reject(record, "Invalid notification message");
-            ack.acknowledge();
-            return;
+            throw new InvalidMessageException("Invalid notification message", e);
         }
         delivery.record(event);
         ack.acknowledge();

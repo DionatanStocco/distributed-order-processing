@@ -1,5 +1,6 @@
 package dev.distributedorders.inventory;
 
+import dev.distributedorders.recovery.InvalidMessageException;
 import dev.distributedorders.inventory.InventoryMessages.Command;
 import dev.distributedorders.inventory.InventoryMessages.Source;
 import java.util.HashSet;
@@ -34,8 +35,7 @@ class InventoryListener {
             validate(command, record.key());
         } catch (JacksonException | IllegalArgumentException e) {
             processor.quarantine(source, "Invalid command envelope or payload");
-            acknowledgment.acknowledge();
-            return;
+            throw new InvalidMessageException("Invalid inventory command", e);
         }
         processor.process(command, source);
         acknowledgment.acknowledge();

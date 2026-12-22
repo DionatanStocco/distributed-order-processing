@@ -11,6 +11,7 @@
     </parent>
     <artifactId>payment-service</artifactId>
     <dependencies>
+        <dependency><groupId>dev.distributedorders</groupId><artifactId>messaging-recovery</artifactId><version>${project.version}</version></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
