@@ -17,10 +17,14 @@ class OutboxRepository {
     }
 
     void enqueue(OrderSubmittedEvent event) {
+        enqueue(event.eventId(), event.orderId(), event.eventType(), OrderSubmittedEvent.TOPIC, event);
+    }
+
+    void enqueue(UUID eventId, UUID orderId, String type, String topic, Object event) {
         jdbc.update("""
                 INSERT INTO event_outbox (event_id, order_id, event_type, topic, payload)
                 VALUES (?, ?, ?, ?, ?)
-                """, event.eventId(), event.orderId(), event.eventType(), OrderSubmittedEvent.TOPIC,
+                """, eventId, orderId, type, topic,
                 mapper.writeValueAsString(event));
     }
 

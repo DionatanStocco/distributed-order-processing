@@ -27,7 +27,7 @@ public final class OrderModels {
             @Min(1) @Max(1000) int quantity,
             @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal unitPrice) {}
 
-    public enum OrderStatus { PENDING }
+    public enum OrderStatus { PENDING, INVENTORY_RESERVED, PAYMENT_PENDING, CONFIRMED, REJECTED, COMPENSATING, CANCELLED }
 
     public record OrderResponse(
             UUID id, OrderStatus status, String currency, BigDecimal total,

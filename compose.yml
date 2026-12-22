@@ -5,12 +5,14 @@ services:
       context: .
       dockerfile: services/order-service/Dockerfile
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${ORDER_HOST_PORT:-8080}:8080"
     environment:
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/orders
       ORDER_DB_USER: orders
       ORDER_DB_PASSWORD: orders-local
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      SAGA_PAYMENT_URL: http://payment-service:8084
+      SAGA_PAYMENT_SCENARIO: ${SAGA_PAYMENT_SCENARIO:-APPROVE}
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,7 +69,8 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.commands.v1 --partitions 3 --replication-factor 1 &&
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.outcomes.v1 --partitions 3 --replication-factor 1 &&
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.commands.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.outcomes.v1 --partitions 3 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.outcomes.v1 --partitions 3 --replication-factor 1 &&
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic orders.outcomes.v1 --partitions 3 --replication-factor 1
   inventory-service:
     build:
       context: .

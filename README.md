@@ -4,7 +4,7 @@ An educational order processing platform exploring reliable asynchronous workflo
 
 ## Current status
 
-The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders are saved with an outbox event that is published to Kafka. Inventory handles reservation and release commands. The payment simulator handles approval, decline and a simulated transient failure. Each service owns its database. Orders remain `PENDING` until saga orchestration connects the services.
+The order service accepts orders and coordinates a persisted saga through Kafka. Inventory reserves or releases stock, and the payment simulator approves, declines or retries a simulated payment. Each service owns its database. Terminal order events trigger a simulated notification delivery record.
 
 ## Architecture
 
@@ -74,12 +74,12 @@ The Maven `verify` command runs HTTP, PostgreSQL and Kafka integration tests. Te
 
 `OrderSubmitted` version 1 is sent to `orders.submitted.v1` with the order ID as the Kafka key. See the [JSON schema](docs/contracts/order-submitted-v1.schema.json). Publication can be repeated after a crash. Consumers must deduplicate using `eventId` and protect their own business operations.
 
-Inventory consumes `ReserveInventory` and `ReleaseInventory` from `inventory.commands.v1` and publishes results to `inventory.outcomes.v1`. The order saga will issue these commands in a later stage. For a local demonstration, see [Inventory commands](docs/inventory.md).
+Inventory consumes `ReserveInventory` and `ReleaseInventory` from `inventory.commands.v1` and publishes results to `inventory.outcomes.v1`. For a local demonstration, see [Inventory commands](docs/inventory.md).
 
 Payment consumes `ProcessPayment` from `payment.commands.v1` and publishes results to `payment.outcomes.v1`. Its reconciliation endpoint is `GET /payments/{orderId}`. See [Payment simulation](docs/payments.md) for examples.
 
 ## Roadmap
 
-Next steps include saga orchestration, compensation, recovery, observability and an operational dashboard.
+The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. Next steps include failure recovery, observability and an operational dashboard.
 
 This project uses synthetic data for learning and is not a production payment platform.

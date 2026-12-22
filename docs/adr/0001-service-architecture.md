@@ -10,8 +10,8 @@ Order processing must tolerate duplicate messages and partial failures while pre
 
 ## Decision
 
-Use independently deployable services in a Maven monorepo. The order service will orchestrate a persisted saga. Inventory and payment services will own their data and exchange commands and outcomes through Kafka. Each service will use local transactions, with an outbox for reliable publication and an inbox for deduplication.
+Use independently deployable services in a Maven monorepo. The order service orchestrates a persisted saga. Inventory and payment services own their data and exchange commands and outcomes through Kafka. Each service uses local transactions, with an outbox for reliable publication and an inbox for deduplication. A notification consumer runs in the order service deployment with its own consumer group and durable simulated delivery records.
 
 ## Consequences
 
-The design allows independent ownership and explicit recovery, with additional operational complexity and eventual consistency. The order service persists submitted events in its local transaction and publishes them through a polling relay. Inventory and payment record commands in their own inboxes and commit business changes and outcomes in their own databases. Payment persists one simulated operation per order and exposes its current state for reconciliation. Delivery may be repeated, so consumers must be idempotent. Saga orchestration remains planned.
+The design allows independent ownership and explicit recovery, with additional operational complexity and eventual consistency. The order service persists transitions and commands in one local transaction. Inventory and payment record commands in their own inboxes and commit business changes and outcomes in their own databases. Payment persists one simulated operation per order and exposes its current state for reconciliation. Delivery may be repeated, so consumers must be idempotent. See [Saga operations](../saga.md) for timeout and compensation behavior.

@@ -40,7 +40,8 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = "outbox.relay.enabled=false")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {"outbox.relay.enabled=false", "saga.messaging.enabled=false"})
 class KafkaOutboxTest {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17.6");
     private static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("apache/kafka:4.0.2"));
@@ -79,7 +80,7 @@ class KafkaOutboxTest {
 
     @BeforeEach
     void clearIsolatedDatabase() {
-        jdbc.execute("TRUNCATE event_outbox, order_items, orders");
+        jdbc.execute("TRUNCATE event_outbox, order_items, orders CASCADE");
     }
 
     @Test
