@@ -1,0 +1,41 @@
+server:
+  port: ${SERVER_PORT:8084}
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${PAYMENT_DB_URL:jdbc:postgresql://localhost:5434/payments}
+    username: ${PAYMENT_DB_USER:payments}
+    password: ${PAYMENT_DB_PASSWORD:payments-local}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: payment-commands-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual_immediate
+    admin:
+      auto-create: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 10000
+        linger.ms: 0
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+payment:
+  messaging:
+    enabled: ${PAYMENT_MESSAGING_ENABLED:true}
+  workers:
+    enabled: ${PAYMENT_WORKERS_ENABLED:true}

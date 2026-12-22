@@ -4,7 +4,7 @@ An educational order processing platform exploring reliable asynchronous workflo
 
 ## Current status
 
-The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders are saved with an outbox event that is published to Kafka. The inventory service handles reservation and release commands with its own database. Orders remain `PENDING` until saga orchestration connects the services.
+The order service accepts and retrieves orders using PostgreSQL, Flyway migrations and request idempotency. New orders are saved with an outbox event that is published to Kafka. Inventory handles reservation and release commands. The payment simulator handles approval, decline and a simulated transient failure. Each service owns its database. Orders remain `PENDING` until saga orchestration connects the services.
 
 ## Architecture
 
@@ -76,8 +76,10 @@ The Maven `verify` command runs HTTP, PostgreSQL and Kafka integration tests. Te
 
 Inventory consumes `ReserveInventory` and `ReleaseInventory` from `inventory.commands.v1` and publishes results to `inventory.outcomes.v1`. The order saga will issue these commands in a later stage. For a local demonstration, see [Inventory commands](docs/inventory.md).
 
+Payment consumes `ProcessPayment` from `payment.commands.v1` and publishes results to `payment.outcomes.v1`. Its reconciliation endpoint is `GET /payments/{orderId}`. See [Payment simulation](docs/payments.md) for examples.
+
 ## Roadmap
 
-Next steps include payment simulation, saga compensation, recovery, observability and an operational dashboard.
+Next steps include saga orchestration, compensation, recovery, observability and an operational dashboard.
 
 This project uses synthetic data for learning and is not a production payment platform.

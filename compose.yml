@@ -65,7 +65,9 @@ services:
       - |
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic orders.submitted.v1 --partitions 3 --replication-factor 1 &&
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.commands.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.outcomes.v1 --partitions 3 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.outcomes.v1 --partitions 3 --replication-factor 1 &&
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.commands.v1 --partitions 3 --replication-factor 1 &&
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.outcomes.v1 --partitions 3 --replication-factor 1
   inventory-service:
     build:
       context: .
@@ -97,6 +99,38 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  payment-service:
+    build:
+      context: .
+      dockerfile: services/payment-service/Dockerfile
+    ports:
+      - "127.0.0.1:8084:8084"
+    environment:
+      PAYMENT_DB_URL: jdbc:postgresql://payment-postgres:5432/payments
+      PAYMENT_DB_USER: payments
+      PAYMENT_DB_PASSWORD: payments-local
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    depends_on:
+      payment-postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+  payment-postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments-local
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - payment-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payments -d payments"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 volumes:
   order-data:
   inventory-data:
+  payment-data:
