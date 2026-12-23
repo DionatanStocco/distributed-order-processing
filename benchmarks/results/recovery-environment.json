@@ -1,0 +1,14 @@
+{
+  "dataset": "PERF_BOOK, quantity 1, BRL 19.90; synthetic inventory reset to 1000000",
+  "orders": 20,
+  "run": "c4e1e3cd585d4b46bde9d9730b9f39b3",
+  "dockerResources": "12 CPUs; 3953938432 bytes",
+  "relayDelayMs": 100,
+  "k6": "grafana/k6:1.2.3",
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "scenario": "TRANSIENT_ONCE",
+  "utc": "2026-12-23T13:28:37.2965195Z",
+  "warmupOrders": 20,
+  "logicalProcessors": 12,
+  "vus": 5
+}

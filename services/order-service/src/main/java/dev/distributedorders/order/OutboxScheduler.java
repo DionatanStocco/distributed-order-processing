@@ -16,7 +16,7 @@ class OutboxScheduler {
         this.relay = relay;
     }
 
-    @Scheduled(fixedDelayString = "${outbox.relay.delay-ms:1000}")
+    @Scheduled(fixedDelayString = "${outbox.relay.delay-ms:100}")
     void poll() {
         try {
             for (int i = 0; i < 20 && relay.runOnce(); i++) {

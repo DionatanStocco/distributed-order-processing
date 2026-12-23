@@ -19,3 +19,5 @@ The design allows independent ownership and explicit recovery, with additional o
 Consumers retry transient failures twice before publishing the original record to its source topic's `.dlt` topic. Invalid envelopes go directly to the dead-letter topic after recording evidence. Recovery requires an acknowledged DLT publication before the source offset is committed. Operators can preview and audit replay as described in the [Recovery runbook](../failure-recovery.md).
 
 Operational metrics are sampled from each service's own database and scraped by Prometheus. Grafana is provisioned with a dashboard and Prometheus and Tempo data sources. W3C trace context is retained with outbox records and propagated through Kafka. Structured logs carry order transition identifiers. See the [Observability guide](../observability.md) for local configuration and limitations.
+
+The order outbox uses a configurable 100 ms polling delay after a bounded batch. Local measurements and the increased idle database activity are documented in the [performance guide](../performance.md). Redis and an HTTP gateway remain optional until a concrete use case justifies them.

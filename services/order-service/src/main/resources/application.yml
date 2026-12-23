@@ -31,7 +31,7 @@ spring:
 outbox:
   relay:
     enabled: ${OUTBOX_RELAY_ENABLED:true}
-    delay-ms: 1000
+    delay-ms: ${OUTBOX_RELAY_DELAY_MS:100}
 saga:
   messaging:
     enabled: ${SAGA_MESSAGING_ENABLED:true}

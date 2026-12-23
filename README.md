@@ -80,6 +80,6 @@ Payment consumes `ProcessPayment` from `payment.commands.v1` and publishes resul
 
 ## Roadmap
 
-The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. Next steps include performance testing and an operational dashboard.
+The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. [Performance benchmarks](docs/performance.md) include reproducible k6 workloads and local results. An operational dashboard is planned.
 
 This project uses synthetic data for learning and is not a production payment platform.
