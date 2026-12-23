@@ -1,5 +1,6 @@
 package dev.distributedorders.inventory;
 
+import dev.distributedorders.observability.TraceHeaders;
 import dev.distributedorders.inventory.InventoryMessages.Command;
 import dev.distributedorders.inventory.InventoryMessages.Item;
 import dev.distributedorders.inventory.InventoryMessages.Outcome;
@@ -114,8 +115,8 @@ class InventoryProcessor {
     private void emit(Command command, String type, List<Item> items, String reason) {
         var outcome = new Outcome(UUID.randomUUID(), type, 1, Instant.now(), command.correlationId(),
                 command.eventId(), command.orderId(), new OutcomePayload(items, reason));
-        jdbc.update("INSERT INTO inventory_outbox (event_id, order_id, event_type, payload) VALUES (?, ?, ?, ?)",
-                outcome.eventId(), outcome.orderId(), outcome.eventType(), mapper.writeValueAsString(outcome));
+        jdbc.update("INSERT INTO inventory_outbox (event_id, order_id, event_type, payload, traceparent) VALUES (?, ?, ?, ?, ?)",
+                outcome.eventId(), outcome.orderId(), outcome.eventType(), mapper.writeValueAsString(outcome), TraceHeaders.current());
     }
 
     @Transactional

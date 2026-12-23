@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class SagaOrchestrator {
+    private static final Logger log = LoggerFactory.getLogger(SagaOrchestrator.class);
     private final JdbcTemplate jdbc;
     private final OrderRepository orders;
     private final OutboxRepository outbox;
@@ -108,6 +111,8 @@ class SagaOrchestrator {
         jdbc.update("UPDATE orders SET status = ? WHERE id = ?", to.name(), id);
         jdbc.update("INSERT INTO saga_transitions (order_id, from_status, to_status, cause_event_id) VALUES (?, ?, ?, ?)",
                 id, from.name(), to.name(), cause);
+        log.atInfo().addKeyValue("orderId", id).addKeyValue("fromStatus", from)
+                .addKeyValue("toStatus", to).addKeyValue("causeEventId", cause).log("Order saga transition");
     }
 
     private void finish(Incoming cause, OrderStatus from, OrderStatus to, String type) {

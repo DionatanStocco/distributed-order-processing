@@ -148,6 +148,16 @@ class InventoryIntegrationTest {
                 statement.execute("ALTER DATABASE \"" + database + "\" ALLOW_CONNECTIONS true");
             }
         }
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        boolean restored = false;
+        while (System.nanoTime() < deadline && !restored) {
+            try {
+                restored = Integer.valueOf(1).equals(jdbc.queryForObject("SELECT 1", Integer.class));
+            } catch (org.springframework.dao.DataAccessException e) {
+                Thread.sleep(500);
+            }
+        }
+        assertThat(restored).isTrue();
         kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);
         await(() -> stock("BOOK_1") == 97);
         kafka.send(InventoryMessages.COMMAND_TOPIC, order.toString(), json).get(15, TimeUnit.SECONDS);

@@ -1,5 +1,6 @@
 package dev.distributedorders.order;
 
+import dev.distributedorders.observability.TraceHeaders;
 import java.util.concurrent.TimeUnit;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
@@ -15,7 +16,8 @@ class KafkaEventPublisher implements EventPublisher {
     @Override
     public void publish(OutboxRepository.Claim claim) {
         try {
-            kafka.send(claim.topic(), claim.orderId().toString(), claim.payload()).get(12, TimeUnit.SECONDS);
+            kafka.send(TraceHeaders.record(claim.topic(), claim.orderId().toString(), claim.payload(), claim.traceparent()))
+                    .get(12, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Kafka publication interrupted", e);

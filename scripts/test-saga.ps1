@@ -2,7 +2,7 @@ param(
     [string]$Sku = 'BOOK_1',
     [int]$Quantity = 2,
     [string]$ExpectedStatus = 'CONFIRMED',
-    [string]$BaseUrl = 'http://localhost:8080',
+    [string]$BaseUrl = $(if ($env:ORDER_HOST_PORT) { "http://localhost:$env:ORDER_HOST_PORT" } else { 'http://localhost:8080' }),
     [int]$TimeoutSeconds = 90
 )
 

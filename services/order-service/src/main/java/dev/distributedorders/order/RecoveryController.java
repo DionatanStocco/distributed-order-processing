@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,6 +65,7 @@ class RecoveryController {
         if (!TOPICS.contains(request.topic())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown topic");
         String value = null;
         String key = null;
+        byte[] traceparent = null;
         var partition = new TopicPartition(request.topic() + ".dlt", request.partition());
         try (var consumer = new KafkaConsumer<String, String>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap,
@@ -81,6 +83,8 @@ class RecoveryController {
                     }
                     key = record.key();
                     value = record.value();
+                    var trace = record.headers().lastHeader("traceparent");
+                    if (trace != null) traceparent = trace.value();
                     break;
                 }
             }
@@ -102,7 +106,9 @@ class RecoveryController {
         UUID replayId = audit.prepare(request.topic(), request.partition(), request.offset(), event.eventId(),
                 request.operator(), request.reason());
         try {
-            kafka.send(request.topic(), request.partition(), key, value).get(12, TimeUnit.SECONDS);
+            var record = new ProducerRecord<String, String>(request.topic(), request.partition(), key, value);
+            if (traceparent != null) record.headers().add("traceparent", traceparent);
+            kafka.send(record).get(12, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             audit.uncertain(replayId);

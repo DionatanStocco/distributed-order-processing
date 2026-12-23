@@ -1,5 +1,6 @@
 package dev.distributedorders.payment;
 
+import dev.distributedorders.observability.TraceHeaders;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -49,15 +50,16 @@ class PaymentWorkers {
                 )
                 UPDATE payment_outbox o SET lease_token = ?, lease_until = now() + interval '60 seconds'
                 FROM candidate c WHERE o.event_id = c.event_id
-                RETURNING o.event_id, o.order_id, o.payload, o.failure_count
+                RETURNING o.event_id, o.order_id, o.payload, o.failure_count, o.traceparent
                 """, (rs, row) -> new Claim(rs.getObject("event_id", UUID.class), rs.getObject("order_id", UUID.class),
-                rs.getString("payload"), rs.getInt("failure_count")), token);
+                rs.getString("payload"), rs.getInt("failure_count"), rs.getString("traceparent")), token);
         if (rows.isEmpty()) {
             return false;
         }
         var claim = rows.getFirst();
         try {
-            kafka.send(PaymentMessages.OUTCOME_TOPIC, claim.orderId().toString(), claim.payload()).get(12, TimeUnit.SECONDS);
+            kafka.send(TraceHeaders.record(PaymentMessages.OUTCOME_TOPIC, claim.orderId().toString(),
+                    claim.payload(), claim.traceparent())).get(12, TimeUnit.SECONDS);
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
@@ -81,5 +83,5 @@ class PaymentWorkers {
         return true;
     }
 
-    private record Claim(UUID eventId, UUID orderId, String payload, int failures) {}
+    private record Claim(UUID eventId, UUID orderId, String payload, int failures, String traceparent) {}
 }

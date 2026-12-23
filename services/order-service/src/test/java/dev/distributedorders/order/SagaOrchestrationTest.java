@@ -4,6 +4,8 @@ import dev.distributedorders.order.OrderModels.CreateOrderRequest;
 import dev.distributedorders.order.OrderModels.OrderItem;
 import dev.distributedorders.order.OrderModels.OrderStatus;
 import dev.distributedorders.order.SagaMessages.Incoming;
+import dev.distributedorders.observability.OperationalMetrics.MetricsSampler;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.sun.net.httpserver.HttpServer;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.slf4j.MDC;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,6 +33,8 @@ class SagaOrchestrationTest extends PostgresIntegrationTest {
     @Autowired ReconciliationQueue queue;
     @Autowired ObjectMapper mapper;
     @Autowired RecoveryMonitor monitor;
+    @Autowired MetricsSampler metrics;
+    @Autowired MeterRegistry registry;
 
     @Test
     void confirmsAndIgnoresDuplicateAndStaleOutcomes() {
@@ -148,6 +153,23 @@ class SagaOrchestrationTest extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 SELECT resolved_at IS NOT NULL FROM recovery_incidents WHERE order_id = ? AND kind = 'COMPENSATION_STALLED'
                 """, Boolean.class, id)).isTrue();
+    }
+
+    @Test
+    void samplesPersistedMetricsAndCarriesTraceThroughOutbox() {
+        String trace = "0123456789abcdef0123456789abcdef";
+        String span = "0123456789abcdef";
+        UUID id;
+        try (var traceId = MDC.putCloseable("traceId", trace); var spanId = MDC.putCloseable("spanId", span)) {
+            id = create();
+        }
+        assertThat(jdbc.queryForObject("SELECT traceparent FROM event_outbox WHERE order_id = ?", String.class, id))
+                .isEqualTo("00-" + trace + "-" + span + "-01");
+        metrics.sample();
+        assertThat(registry.get("observability.database.sample").gauge().value()).isEqualTo(1);
+        assertThat(registry.get("outbox.pending").gauge().value()).isGreaterThanOrEqualTo(1);
+        double confirmed = jdbc.queryForObject("SELECT count(*) FROM orders WHERE status = 'CONFIRMED'", Double.class);
+        assertThat(registry.get("orders.completed").tag("status", "confirmed").gauge().value()).isEqualTo(confirmed);
     }
 
     private void due(UUID id) {

@@ -1,5 +1,6 @@
 package dev.distributedorders.recovery;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -10,10 +11,12 @@ import org.springframework.util.backoff.FixedBackOff;
 public final class RecoveryPolicy {
     private RecoveryPolicy() {}
 
-    public static DefaultErrorHandler create(KafkaTemplate<String, String> kafka) {
+    public static DefaultErrorHandler create(KafkaTemplate<String, String> kafka, MeterRegistry registry) {
         var handler = new DefaultErrorHandler((record, failure) -> {
             var message = new ProducerRecord<String, String>(record.topic() + ".dlt", record.partition(),
                     (String) record.key(), (String) record.value());
+            var trace = record.headers().lastHeader("traceparent");
+            if (trace != null) message.headers().add("traceparent", trace.value());
             header(message, "source-topic", record.topic());
             header(message, "source-partition", Integer.toString(record.partition()));
             header(message, "source-offset", Long.toString(record.offset()));
@@ -29,6 +32,8 @@ public final class RecoveryPolicy {
             }
         }, new FixedBackOff(1000L, 2));
         handler.addNotRetryableExceptions(InvalidMessageException.class);
+        handler.setRetryListeners((record, failure, attempt) ->
+                registry.counter("messaging.consumer.errors", "topic", record.topic()).increment());
         handler.setCommitRecovered(true);
         // A failed DLT send must leave the source offset uncommitted.
         handler.setResetStateOnRecoveryFailure(true);

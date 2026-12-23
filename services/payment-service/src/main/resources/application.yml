@@ -17,6 +17,7 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     listener:
       ack-mode: manual_immediate
+      observation-enabled: true
     admin:
       auto-create: false
     producer:
@@ -30,10 +31,24 @@ spring:
         delivery.timeout.ms: 10000
         linger.ms: 0
 management:
+  tracing:
+    sampling:
+      probability: ${TRACE_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
+observability:
+  outbox-table: payment_outbox
+logging:
+  structured:
+    format:
+      console: ecs
 payment:
   messaging:
     enabled: ${PAYMENT_MESSAGING_ENABLED:true}

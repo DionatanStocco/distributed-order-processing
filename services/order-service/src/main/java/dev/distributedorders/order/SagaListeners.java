@@ -2,6 +2,7 @@ package dev.distributedorders.order;
 
 import dev.distributedorders.recovery.InvalidMessageException;
 import dev.distributedorders.recovery.RecoveryPolicy;
+import io.micrometer.core.instrument.MeterRegistry;
 import dev.distributedorders.order.SagaMessages.Incoming;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,8 +27,8 @@ import tools.jackson.databind.ObjectMapper;
 @Configuration
 class SagaKafkaConfiguration {
     @Bean
-    DefaultErrorHandler sagaErrorHandler(KafkaTemplate<String, String> kafka) {
-        return RecoveryPolicy.create(kafka);
+    DefaultErrorHandler sagaErrorHandler(KafkaTemplate<String, String> kafka, MeterRegistry registry) {
+        return RecoveryPolicy.create(kafka, registry);
     }
 }
 

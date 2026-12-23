@@ -1,5 +1,6 @@
 package dev.distributedorders.payment;
 
+import dev.distributedorders.observability.TraceHeaders;
 import dev.distributedorders.payment.PaymentMessages.Command;
 import dev.distributedorders.payment.PaymentMessages.Outcome;
 import dev.distributedorders.payment.PaymentMessages.Result;
@@ -57,11 +58,11 @@ class PaymentProcessor {
         var operationId = UUID.randomUUID();
         int inserted = jdbc.update("""
                 INSERT INTO payment_operations (operation_id, order_id, amount, currency, scenario, request_hash,
-                    status, attempts, correlation_id, command_id, next_attempt_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, CASE WHEN ? = 'RETRY_PENDING' THEN now() + interval '1 second' ELSE NULL END)
+                    status, attempts, correlation_id, command_id, next_attempt_at, traceparent)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, CASE WHEN ? = 'RETRY_PENDING' THEN now() + interval '1 second' ELSE NULL END, ?)
                 ON CONFLICT (order_id) DO NOTHING
                 """, operationId, command.orderId(), amount, request.currency(), request.scenario().name(), requestHash,
-                status.name(), command.correlationId(), command.eventId(), status.name());
+                status.name(), command.correlationId(), command.eventId(), status.name(), TraceHeaders.current());
         if (inserted == 0) {
             var previous = jdbc.queryForObject("SELECT request_hash FROM payment_operations WHERE order_id = ?",
                     String.class, command.orderId());
@@ -120,8 +121,10 @@ class PaymentProcessor {
         var type = status == Status.APPROVED ? "PaymentApproved" : "PaymentDeclined";
         var outcome = new Outcome(UUID.randomUUID(), type, 1, Instant.now(), correlationId, commandId, orderId,
                 new Result(operationId, amount, currency, status));
-        jdbc.update("INSERT INTO payment_outbox (event_id, order_id, event_type, payload) VALUES (?, ?, ?, ?)",
-                outcome.eventId(), orderId, type, mapper.writeValueAsString(outcome));
+        jdbc.update("""
+                INSERT INTO payment_outbox (event_id, order_id, event_type, payload, traceparent)
+                SELECT ?, order_id, ?, ?, traceparent FROM payment_operations WHERE order_id = ?
+                """, outcome.eventId(), type, mapper.writeValueAsString(outcome), orderId);
     }
 
     private String hash(String value) {
