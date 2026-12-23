@@ -66,11 +66,19 @@ const paging = (page: number, size: number) => `?page=${page}&size=${size}`
 
 export const listOrders = (page: number, size: number, signal?: AbortSignal) =>
   getJson<Page<OrderSummary>>(`/api/orders${paging(page, size)}`, signal)
-export const createOrder = (body: CreateOrder, key: string) =>
+export type DemoScenario = 'DECLINE' | 'TRANSIENT_ONCE'
+export const createOrder = (body: CreateOrder, key: string, scenario?: DemoScenario) =>
   getJson<Order>('/api/orders', undefined, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key,
+      ...(scenario ? { 'X-Demo-Payment-Scenario': scenario } : {}) },
     body: JSON.stringify(body),
   })
+export const demoCapabilities = (signal?: AbortSignal) =>
+  getJson<{ paymentScenarios: DemoScenario[] }>('/api/orders/capabilities', signal)
+export type SagaTransition = { sequence: string; from: OrderStatus; to: OrderStatus; occurredAt: string }
+export type SagaSnapshot = { orderId: string; status: OrderStatus; createdAt: string; transitions: SagaTransition[] }
+export const getSaga = (id: string, signal?: AbortSignal) =>
+  getJson<SagaSnapshot>(`/api/orders/${encodeURIComponent(id)}/saga`, signal)
 export const listStock = (page: number, size: number, signal?: AbortSignal) =>
   getJson<Page<Stock>>(`/api/inventory/stock${paging(page, size)}`, signal)
 export const listReservations = (page: number, size: number, signal?: AbortSignal) =>

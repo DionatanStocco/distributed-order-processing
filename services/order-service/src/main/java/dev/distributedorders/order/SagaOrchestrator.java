@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,17 +19,10 @@ class SagaOrchestrator {
     private final JdbcTemplate jdbc;
     private final OrderRepository orders;
     private final OutboxRepository outbox;
-    private final String paymentScenario;
-
-    SagaOrchestrator(JdbcTemplate jdbc, OrderRepository orders, OutboxRepository outbox,
-                     @Value("${saga.payment-scenario:APPROVE}") String paymentScenario) {
-        if (!List.of("APPROVE", "DECLINE", "TRANSIENT_ONCE").contains(paymentScenario)) {
-            throw new IllegalArgumentException("Invalid saga payment scenario");
-        }
+    SagaOrchestrator(JdbcTemplate jdbc, OrderRepository orders, OutboxRepository outbox) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.outbox = outbox;
-        this.paymentScenario = paymentScenario;
     }
 
     @Transactional
@@ -79,8 +71,10 @@ class SagaOrchestrator {
             transition(id, status, OrderStatus.INVENTORY_RESERVED, event.eventId());
             transition(id, OrderStatus.INVENTORY_RESERVED, OrderStatus.PAYMENT_PENDING, event.eventId());
             var order = orders.findById(id).orElseThrow();
+            var scenario = jdbc.queryForObject("SELECT coalesce(demo_payment_scenario, ?) FROM orders WHERE id = ?",
+                    String.class, "APPROVE", id);
             command(event, "ProcessPayment", "payment.commands.v1",
-                    Map.of("amount", order.total(), "currency", order.currency(), "scenario", paymentScenario), true);
+                    Map.of("amount", order.total(), "currency", order.currency(), "scenario", scenario), true);
         } else if (status == OrderStatus.PENDING && "InventoryRejected".equals(event.eventType())) {
             finish(event, status, OrderStatus.REJECTED, "OrderRejected");
         } else if (status == OrderStatus.PAYMENT_PENDING && "PaymentApproved".equals(event.eventType())) {

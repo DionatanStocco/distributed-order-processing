@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './ui/button'
-import { createOrder, type CreateOrder } from '../lib/api'
+import { createOrder, demoCapabilities, type CreateOrder, type DemoScenario } from '../lib/api'
 
-type Attempt = { key: string; body: CreateOrder }
+type Attempt = { key: string; body: CreateOrder; scenario?: DemoScenario }
 const storageKey = 'order-operations.pending-request'
 
 function restoreAttempt(): Attempt | null {
@@ -22,11 +22,13 @@ export function OrderForm() {
   const [quantity, setQuantity] = useState(String(attempt?.body.items[0].quantity ?? 1))
   const [price, setPrice] = useState(String(attempt?.body.items[0].unitPrice ?? '19.90'))
   const [currency, setCurrency] = useState(attempt?.body.currency ?? 'BRL')
+  const [scenario, setScenario] = useState<DemoScenario | ''>(attempt?.scenario ?? '')
+  const capabilities = useQuery({ queryKey: ['demo-capabilities'], queryFn: ({ signal }) => demoCapabilities(signal), retry: false })
   const [validation, setValidation] = useState('')
   const client = useQueryClient()
   const navigate = useNavigate()
   const mutation = useMutation({
-    mutationFn: (request: Attempt) => createOrder(request.body, request.key),
+    mutationFn: (request: Attempt) => createOrder(request.body, request.key, request.scenario),
     retry: false,
     onSuccess: order => {
       sessionStorage.removeItem(storageKey)
@@ -45,7 +47,8 @@ export function OrderForm() {
       return
     }
     setValidation('')
-    const next = { key: crypto.randomUUID(), body: { currency, items: [{ sku, quantity: q, unitPrice: p }] } }
+    const next: Attempt = { key: crypto.randomUUID(), body: { currency, items: [{ sku, quantity: q, unitPrice: p }] },
+      ...(scenario ? { scenario } : {}) }
     setAttempt(next)
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* The in-memory key remains usable. */ }
     mutation.mutate(next)
@@ -66,6 +69,11 @@ export function OrderForm() {
         <label>Unit price<input inputMode="decimal" value={price} disabled={!!attempt} onChange={e => setPrice(e.target.value)} /></label>
         <label>Currency<select value={currency} disabled={!!attempt} onChange={e => setCurrency(e.target.value)}>
           {['BRL', 'USD', 'EUR'].map(c => <option key={c}>{c}</option>)}</select></label>
+        {!!capabilities.data?.paymentScenarios.length && <label>Demo payment scenario
+          <select value={scenario} disabled={!!attempt} onChange={e => setScenario(e.target.value as DemoScenario | '')}>
+            <option value="">Default</option>
+            {capabilities.data.paymentScenarios.map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}
+          </select></label>}
       </div>
       {validation && <p className="field-error" role="alert">{validation}</p>}
       {mutation.isError && <p className="field-error" role="alert">{mutation.error.message} Retry uses the same request key.</p>}

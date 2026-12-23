@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ErrorBoundary } from './components/error-boundary'
 import { Workspace } from './components/workspace'
 import { HealthPage, OverviewPage } from './pages/overview'
-import { NotFoundPage, OrderPage, OrdersPage, UnavailablePage } from './pages/operations'
+import { NotFoundPage, OrderPage, OrdersPage } from './pages/operations'
+import { SagaLookupPage, SagaPage } from './pages/saga'
 import { InventoryPage, PaymentsPage } from './pages/resources'
 import './styles.css'
 
@@ -19,8 +20,8 @@ createRoot(document.getElementById('root')!).render(
       <Route path="orders/:id" element={<OrderPage />} />
       <Route path="inventory" element={<InventoryPage />} />
       <Route path="payments" element={<PaymentsPage />} />
-      <Route path="sagas" element={<UnavailablePage area="sagas" />} />
-      <Route path="sagas/:orderId" element={<UnavailablePage area="sagas" />} />
+      <Route path="sagas" element={<SagaLookupPage />} />
+      <Route path="sagas/:orderId" element={<SagaPage />} />
       <Route path="health" element={<HealthPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Route></Routes>

@@ -33,6 +33,10 @@ paths:
           name: Idempotency-Key
           required: true
           schema: { type: string }
+        - in: header
+          name: X-Demo-Payment-Scenario
+          description: Available only with the demo profile enabled
+          schema: { type: string, enum: [DECLINE, TRANSIENT_ONCE] }
       requestBody:
         required: true
         content:
@@ -54,7 +58,22 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { description: Invalid request }
+        '403': { description: Demo scenario disabled }
         '409': { description: Key already used with a different payload }
+  /orders/capabilities:
+    get:
+      summary: List enabled demo payment scenarios
+      responses:
+        '200':
+          description: Enabled scenarios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paymentScenarios:
+                    type: array
+                    items: { type: string, enum: [DECLINE, TRANSIENT_ONCE] }
   /orders/summary:
     get:
       summary: Count orders by status
@@ -72,6 +91,39 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '404': { description: Order not found }
+  /orders/{id}/saga:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Retrieve persisted saga history
+      responses:
+        '200':
+          description: Current snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orderId: { type: string, format: uuid }
+                  status: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  transitions:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transition' }
+        '404': { description: Order not found }
+  /orders/{id}/saga/stream:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Stream a snapshot followed by persisted transitions
+      responses:
+        '200':
+          description: Server-sent events with snapshot and transition event names
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '404': { description: Order not found }
+        '503': { description: Stream capacity reached }
   /inventory/stock:
     servers: [{ url: 'http://localhost:8083' }]
     get:
@@ -244,3 +296,10 @@ components:
         status: { type: string, enum: [APPROVED, DECLINED, RETRY_PENDING] }
         attempts: { type: integer }
         updatedAt: { type: string, format: date-time }
+    Transition:
+      type: object
+      properties:
+        sequence: { type: string, pattern: '^[0-9]+$' }
+        from: { type: string }
+        to: { type: string }
+        occurredAt: { type: string, format: date-time }

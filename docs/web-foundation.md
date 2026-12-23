@@ -43,7 +43,7 @@ The host needs Java 21 or newer and Maven dependencies available locally or thro
 
 Vite proxies these paths to the local services. Inventory and payment default to host ports 8083 and 8084. The [OpenAPI contract](contracts/operations.openapi.yaml) describes the service endpoints. Pages start at zero, default to 20 items and accept sizes from 1 to 100. Offset pages can shift as records change.
 
-The order form stores the pending request key and payload in the current browser tab's session storage. A retry reuses both. Starting a new request can create another order if the previous response was lost. Order details poll every three seconds until a terminal status is reached. Persisted saga timelines remain planned for a later stage.
+The order form stores the pending request key and payload in the current browser tab's session storage. A retry reuses both. Starting a new request can create another order if the previous response was lost. Order details poll every three seconds until a terminal status is reached. The [Saga monitor](saga-monitor.md) uses persisted transitions and SSE with polling fallback.
 
 ## Boundaries
 

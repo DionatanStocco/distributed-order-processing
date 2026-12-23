@@ -23,3 +23,5 @@ Operational metrics are sampled from each service's own database and scraped by 
 The order outbox uses a configurable 100 ms polling delay after a bounded batch. Local measurements and the increased idle database activity are documented in the [performance guide](../performance.md). Redis and an HTTP gateway remain optional until a concrete use case justifies them.
 
 The web workspace lives in `apps/web`. React Router owns navigation and TanStack Query manages server state. Vite proxies local health and operations requests through the same origin. Each service serves its own paginated reads and status totals. The browser never connects to service databases or collects card details. The [Web workspace guide](../web-foundation.md) describes the contracts and deployment boundaries.
+
+The order service exposes persisted saga transitions through an order-scoped snapshot and SSE stream. Reconnection sends a fresh snapshot, and the browser deduplicates by sequence with bounded polling as a fallback. Demo scenarios are allowlisted per order and require the explicit demo profile. See [Saga monitor](../saga-monitor.md).

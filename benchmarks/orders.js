@@ -33,7 +33,12 @@ export const options = {
 };
 
 const body = JSON.stringify({ currency: 'BRL', items: [{ sku: 'PERF_BOOK', quantity: 1, unitPrice: 19.90 }] });
-const headers = (key) => ({ 'Content-Type': 'application/json', 'Idempotency-Key': key });
+const demoScenario = __ENV.DEMO_SCENARIO || '';
+if (!['', 'TRANSIENT_ONCE'].includes(demoScenario)) throw new Error('Invalid DEMO_SCENARIO');
+const headers = (key) => ({
+  'Content-Type': 'application/json', 'Idempotency-Key': key,
+  ...(demoScenario ? { 'X-Demo-Payment-Scenario': demoScenario } : {}),
+});
 
 export function setup() {
   const deadline = Date.now() + 180000;

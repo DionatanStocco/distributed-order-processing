@@ -14,6 +14,6 @@ If port 8080 is unavailable, set `$env:ORDER_HOST_PORT='18080'` before starting 
 
 With the stack running, use `./scripts/test-saga.ps1` in PowerShell to submit and poll an order. Use `./scripts/test-saga.ps1 -Sku UNKNOWN_SKU -ExpectedStatus REJECTED` for insufficient stock. For the decline scenario below, run `./scripts/test-saga.ps1 -ExpectedStatus CANCELLED`.
 
-For a declined payment, set `$env:SAGA_PAYMENT_SCENARIO='DECLINE'` and run `docker compose up -d --force-recreate order-service`. Submit a new order with a new idempotency key and available stock. The expected terminal status is `CANCELLED`. Set the variable to `TRANSIENT_ONCE` and recreate the order service for a delayed approval. Restore `APPROVE` afterwards. The setting applies to new payment commands in this local demo.
+For a declined payment, start the order service with the demo profile as described in the [Saga monitor guide](saga-monitor.md). Run `./scripts/test-saga.ps1 -Scenario DECLINE -ExpectedStatus CANCELLED`. Use `-Scenario TRANSIENT_ONCE` for a delayed approval. Recreate the service without the demo override to disable these scenarios.
 
 An unknown SKU or insufficient stock results in `REJECTED`. Inspect `saga_transitions`, `saga_inbox`, `event_outbox`, `order_sagas` and `notification_deliveries` in the orders database to investigate progress. Notification delivery is simulated and recorded once per order. It does not send email.

@@ -122,6 +122,11 @@ a { color: inherit; text-decoration: none; }
 .record-link { color: #a84a09; text-decoration: underline; text-underline-offset: 3px; }
 .metric-card { min-height: 85px; }
 .metric-card strong { display: block; font-size: 24px; color: #a84a09; }
+.timeline { list-style: none; padding: 0 0 0 12px; margin: 12px 0 0; }
+.timeline li { position: relative; border-left: 2px solid #e4b48c; padding: 0 0 22px 22px; display: grid; gap: 4px; }
+.timeline li::before { content: ''; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #b9530d; }
+.timeline li:last-child { border-color: transparent; padding-bottom: 0; }
+.timeline time, .timeline li span { color: var(--muted); font-size: 13px; }
 .lookup-form label { display: block; font-size: 13px; font-weight: 650; margin-bottom: 8px; }
 .input-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .input-row input { flex: 1; min-width: min(250px, 100%); border: 1px solid #d8c9ba; border-radius: 8px; background: #fff; padding: 10px 12px; }

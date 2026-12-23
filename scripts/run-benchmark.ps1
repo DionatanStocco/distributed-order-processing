@@ -8,7 +8,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $previousDelay = $env:OUTBOX_RELAY_DELAY_MS
-$previousScenario = $env:SAGA_PAYMENT_SCENARIO
 $previousPort = $env:ORDER_HOST_PORT
 $run = [guid]::NewGuid().ToString('N')
 $scenario = if ($Recovery) { 'TRANSIENT_ONCE' } else { 'APPROVE' }
@@ -20,9 +19,10 @@ try {
     }
     Write-Host "Order service host port: $env:ORDER_HOST_PORT"
     $env:OUTBOX_RELAY_DELAY_MS = "$RelayDelayMs"
-    $env:SAGA_PAYMENT_SCENARIO = $scenario
+    $composeArgs = @('-f', 'compose.yml')
+    if ($Recovery) { $composeArgs += @('-f', 'compose.demo.yml') }
     $changed = $true
-    docker compose up -d --no-deps order-service
+    docker compose @composeArgs up -d --no-deps order-service
     if ($LASTEXITCODE -ne 0) { throw 'Could not configure order-service' }
     docker compose exec -T inventory-postgres psql -U inventory -d inventory -v ON_ERROR_STOP=1 `
         -c "INSERT INTO stock(sku,available) VALUES ('PERF_BOOK',1000000) ON CONFLICT (sku) DO UPDATE SET available=EXCLUDED.available;"
@@ -51,7 +51,7 @@ try {
         docker run --rm --network distributed-order-processing_default `
             --mount "type=bind,source=$bench,target=/bench" `
             -e BASE_URL=http://order-service:8080 -e "RUN_ID=$run-$name" -e "MODE=$mode" `
-            -e "VUS=$users" -e "ORDERS=$count" grafana/k6:1.2.3 run --quiet `
+                -e "VUS=$users" -e "ORDERS=$count" -e "DEMO_SCENARIO=$(if ($Recovery) { 'TRANSIENT_ONCE' } else { '' })" grafana/k6:1.2.3 run --quiet `
             --summary-export="/bench/results/$prefix-$name.json" /bench/orders.js
         if ($LASTEXITCODE -ne 0) { throw "k6 failed for $name" }
         # Let accepted submissions finish before starting the next workload.
@@ -67,7 +67,6 @@ try {
     }
 } finally {
     $env:OUTBOX_RELAY_DELAY_MS = $previousDelay
-    $env:SAGA_PAYMENT_SCENARIO = $previousScenario
     try {
         if ($changed) {
             docker compose up -d --no-deps order-service

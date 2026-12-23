@@ -35,7 +35,6 @@ outbox:
 saga:
   messaging:
     enabled: ${SAGA_MESSAGING_ENABLED:true}
-  payment-scenario: ${SAGA_PAYMENT_SCENARIO:APPROVE}
   payment-url: ${SAGA_PAYMENT_URL:http://localhost:8084}
 management:
   tracing:

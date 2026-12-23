@@ -33,6 +33,21 @@ class OrderApiTest extends PostgresIntegrationTest {
     @Autowired private ObjectMapper mapper;
 
     @Test
+    void disablesDemoScenariosByDefaultAndRestrictsHealthDetails() throws Exception {
+        assertThat(get("/orders/capabilities").body()).contains("\"paymentScenarios\":[]");
+        try (var client = HttpClient.newHttpClient()) {
+            var request = HttpRequest.newBuilder(uri("/orders")).header("Content-Type", "application/json")
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                    .header("X-Demo-Payment-Scenario", "DECLINE")
+                    .POST(HttpRequest.BodyPublishers.ofString(BODY)).build();
+            assertThat(client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
+        }
+        var health = mapper.readTree(get("/operations/health").body());
+        assertThat(health.size()).isEqualTo(1);
+        assertThat(health.path("status").asString()).isNotBlank();
+    }
+
+    @Test
     void listsOrdersWithBoundsAndCountsPersistedStatuses() throws Exception {
         var key = UUID.randomUUID().toString();
         var created = send(key, BODY);

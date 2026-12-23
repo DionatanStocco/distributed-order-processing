@@ -57,24 +57,13 @@ export function OrderPage() {
               <div><div className="eyebrow">TOTAL</div><strong>{query.data.currency} {query.data.total.toFixed(2)}</strong></div>
               <div><div className="eyebrow">CREATED</div><strong>{new Date(query.data.createdAt).toLocaleString()}</strong></div>
             </div>
+              <Button asChild variant="outline" size="sm"><Link to={`/sagas/${id}`}>View saga timeline</Link></Button>
               <div className="table-wrap"><table><caption>Order items</caption>
                 <thead><tr><th>SKU</th><th>Quantity</th><th>Unit price</th></tr></thead>
                 <tbody>{query.data.items.map(item => <tr key={item.sku}><td>{item.sku}</td>
                   <td>{item.quantity}</td><td>{query.data.currency} {item.unitPrice.toFixed(2)}</td></tr>)}</tbody>
               </table></div></>}
     </section>
-  </>
-}
-
-const descriptions = {
-  sagas: ['Saga monitor', 'Follow order workflow transitions.', 'Persisted transition views are planned for a later stage.'],
-} as const
-
-export function UnavailablePage({ area }: { area: keyof typeof descriptions }) {
-  const [title, description, message] = descriptions[area]
-  return <><div className="page-heading"><div className="eyebrow">WORKSPACE / {title.toUpperCase()}</div>
-    <h1>{title}</h1><p>{description}</p></div>
-    <section className="surface"><EmptyState title="Data view unavailable">{message}</EmptyState></section>
   </>
 }
 

@@ -9,15 +9,15 @@ export default defineConfig(({ mode }) => {
   const proxy = {
     '/api/health/orders': {
       target: `http://127.0.0.1:${orderPort}`,
-      rewrite: () => '/actuator/health',
+      rewrite: () => '/operations/health',
     },
     '/api/health/inventory': {
       target: 'http://127.0.0.1:8083',
-      rewrite: () => '/actuator/health',
+      rewrite: () => '/operations/health',
     },
     '/api/health/payments': {
       target: 'http://127.0.0.1:8084',
-      rewrite: () => '/actuator/health',
+      rewrite: () => '/operations/health',
     },
     '/api/orders': {
       target: `http://127.0.0.1:${orderPort}`,

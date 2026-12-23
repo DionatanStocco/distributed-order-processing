@@ -20,6 +20,10 @@ class OrderRepository {
         this.jdbc = jdbc;
     }
 
+    void setDemoScenario(UUID id, String scenario) {
+        jdbc.update("UPDATE orders SET demo_payment_scenario = ? WHERE id = ?", scenario, id);
+    }
+
     boolean insert(UUID id, String key, String hash, CreateOrderRequest request, BigDecimal total, Instant now) {
         int inserted = jdbc.update("""
                 INSERT INTO orders (id, idempotency_key, request_hash, status, currency, total, created_at)

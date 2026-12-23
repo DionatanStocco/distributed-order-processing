@@ -16,15 +16,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class OrderController {
     private final OrderService service;
+    private final DemoScenarios demo;
 
-    OrderController(OrderService service) {
+    OrderController(OrderService service, DemoScenarios demo) {
         this.service = service;
+        this.demo = demo;
     }
 
     @PostMapping("/orders")
     ResponseEntity<OrderResponse> create(@RequestHeader("Idempotency-Key") String key,
+                                          @RequestHeader(value = "X-Demo-Payment-Scenario", required = false) String scenario,
                                           @Valid @RequestBody CreateOrderRequest request) {
-        var order = service.create(key, request);
+        var order = service.create(key, request, demo.validate(scenario));
         return ResponseEntity.accepted().location(URI.create("/orders/" + order.id())).body(order);
     }
 

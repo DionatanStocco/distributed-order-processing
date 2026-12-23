@@ -27,6 +27,11 @@ class OrderService {
 
     @Transactional
     OrderResponse create(String key, CreateOrderRequest request) {
+        return create(key, request, null);
+    }
+
+    @Transactional
+    OrderResponse create(String key, CreateOrderRequest request, String scenario) {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) {
             throw new OrderExceptions.InvalidOrder("Idempotency-Key must contain 1 to 128 letters, digits, dots, underscores, colons or hyphens.");
         }
@@ -36,7 +41,7 @@ class OrderService {
                 throw new OrderExceptions.InvalidOrder("Each SKU must appear only once.");
             }
         }
-        var hash = hash(request);
+        var hash = hash(request, scenario);
         var total = request.items().stream()
                 .map(item -> item.unitPrice().multiply(BigDecimal.valueOf(item.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -47,6 +52,7 @@ class OrderService {
         }
         var order = repository.findById(id).orElseThrow();
         if (created) {
+            if (scenario != null) repository.setDemoScenario(id, scenario);
             outbox.enqueue(OrderSubmittedEvent.from(order));
         }
         return order;
@@ -57,8 +63,9 @@ class OrderService {
         return repository.findById(id).orElseThrow(OrderExceptions.OrderNotFound::new);
     }
 
-    private String hash(CreateOrderRequest request) {
+    private String hash(CreateOrderRequest request, String scenario) {
         var canonical = new StringBuilder(request.currency());
+        if (scenario != null) canonical.append("|demo:").append(scenario);
         request.items().stream().sorted(Comparator.comparing(OrderItem::sku)).forEach(item ->
                 canonical.append('|').append(item.sku()).append(':').append(item.quantity())
                         .append(':').append(item.unitPrice().setScale(2).toPlainString()));
