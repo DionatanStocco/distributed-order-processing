@@ -22,4 +22,4 @@ Operational metrics are sampled from each service's own database and scraped by 
 
 The order outbox uses a configurable 100 ms polling delay after a bounded batch. Local measurements and the increased idle database activity are documented in the [performance guide](../performance.md). Redis and an HTTP gateway remain optional until a concrete use case justifies them.
 
-The web workspace lives in `apps/web`. React Router owns navigation and TanStack Query manages server state. Vite proxies local health and order requests through the same origin. The [Web workspace guide](../web-foundation.md) describes the current contracts and deployment boundaries.
+The web workspace lives in `apps/web`. React Router owns navigation and TanStack Query manages server state. Vite proxies local health and operations requests through the same origin. Each service serves its own paginated reads and status totals. The browser never connects to service databases or collects card details. The [Web workspace guide](../web-foundation.md) describes the contracts and deployment boundaries.

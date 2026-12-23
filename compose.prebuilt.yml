@@ -1,0 +1,19 @@
+services:
+  order-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        SERVICE: order-service
+  inventory-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        SERVICE: inventory-service
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.prebuilt
+      args:
+        SERVICE: payment-service

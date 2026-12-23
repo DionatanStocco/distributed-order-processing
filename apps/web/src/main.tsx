@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/error-boundary'
 import { Workspace } from './components/workspace'
 import { HealthPage, OverviewPage } from './pages/overview'
 import { NotFoundPage, OrderPage, OrdersPage, UnavailablePage } from './pages/operations'
+import { InventoryPage, PaymentsPage } from './pages/resources'
 import './styles.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10000, refetchOnWindowFocus: true } } })
@@ -16,8 +17,8 @@ createRoot(document.getElementById('root')!).render(
       <Route index element={<OverviewPage />} />
       <Route path="orders" element={<OrdersPage />} />
       <Route path="orders/:id" element={<OrderPage />} />
-      <Route path="inventory" element={<UnavailablePage area="inventory" />} />
-      <Route path="payments" element={<UnavailablePage area="payments" />} />
+      <Route path="inventory" element={<InventoryPage />} />
+      <Route path="payments" element={<PaymentsPage />} />
       <Route path="sagas" element={<UnavailablePage area="sagas" />} />
       <Route path="sagas/:orderId" element={<UnavailablePage area="sagas" />} />
       <Route path="health" element={<HealthPage />} />

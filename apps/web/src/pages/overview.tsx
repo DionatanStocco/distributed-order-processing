@@ -1,8 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, ArrowRight, Boxes, ClipboardList, CreditCard, RefreshCw, Server, Workflow } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/button'
-import { services, type ServiceId } from '../lib/api'
+import { inventoryCounts, orderCounts, paymentCounts, services, type ServiceId } from '../lib/api'
 import { useHealthQueries } from '../hooks/use-health'
 
 const serviceIcons = { orders: ClipboardList, inventory: Boxes, payments: CreditCard }
@@ -75,10 +75,27 @@ const shortcuts = [
 ]
 
 export function OverviewPage() {
+  const orders = useQuery({ queryKey: ['orders', 'summary'], queryFn: ({ signal }) => orderCounts(signal), refetchInterval: 15000 })
+  const inventory = useQuery({ queryKey: ['inventory', 'summary'], queryFn: ({ signal }) => inventoryCounts(signal), refetchInterval: 15000 })
+  const payments = useQuery({ queryKey: ['payments', 'summary'], queryFn: ({ signal }) => paymentCounts(signal), refetchInterval: 15000 })
+  const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0)
+  const metrics = [
+    { title: 'Orders', value: orders.data && sum(orders.data), error: orders.isError, loading: orders.isPending, retry: orders.refetch },
+    { title: 'Available units', value: inventory.data?.availableUnits, error: inventory.isError, loading: inventory.isPending, retry: inventory.refetch },
+    { title: 'Payment operations', value: payments.data && sum(payments.data), error: payments.isError, loading: payments.isPending, retry: payments.refetch },
+  ]
   return <>
     <div className="page-heading"><div className="eyebrow">OPERATIONS / OVERVIEW</div>
       <h1>Operations overview</h1><p>Monitor service health and navigate your order processing workspace.</p></div>
     <HealthPanel />
+    <section className="section-block" aria-labelledby="metrics-heading">
+      <div className="section-heading"><div><div className="eyebrow">LIVE DATA</div><h2 id="metrics-heading">Processing totals</h2></div></div>
+      <div className="service-grid">{metrics.map(metric => <article className="service-card metric-card" key={metric.title}>
+        <h3>{metric.title}</h3>
+        {metric.error ? <Button variant="outline" size="sm" onClick={() => void metric.retry()}>Retry</Button> :
+          <strong>{metric.loading ? 'Loading…' : metric.value?.toLocaleString()}</strong>}
+      </article>)}</div>
+    </section>
     <section className="section-block" aria-labelledby="workspace-heading">
       <div className="section-heading"><div><div className="eyebrow">NAVIGATION</div>
         <h2 id="workspace-heading">Explore workspace</h2></div></div>

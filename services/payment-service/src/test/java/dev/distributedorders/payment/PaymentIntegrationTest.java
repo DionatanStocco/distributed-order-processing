@@ -93,6 +93,29 @@ class PaymentIntegrationTest {
     }
 
     @Test
+    void listsPersistedPaymentsAndCountsStatuses() throws Exception {
+        var approved = command(UUID.randomUUID(), Scenario.APPROVE);
+        process(approved);
+        process(command(UUID.randomUUID(), Scenario.DECLINE));
+        var response = get("/payments?page=0&size=1");
+        assertThat(response.statusCode()).isEqualTo(200);
+        var page = mapper.readTree(response.body());
+        assertThat(page.path("items").size()).isEqualTo(1);
+        assertThat(page.path("total").asLong()).isEqualTo(2);
+        assertThat(get("/payments?page=1&size=1").statusCode()).isEqualTo(200);
+        assertThat(get("/payments/summary").body()).contains("\"APPROVED\":1", "\"DECLINED\":1");
+        assertThat(get("/payments/" + approved.orderId()).body()).contains("\"APPROVED\"");
+        assertThat(get("/payments?size=0").statusCode()).isEqualTo(400);
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    @Test
     void approvalDeclineAndTransientRetryAreDeterministic() {
         var approved = command(UUID.randomUUID(), Scenario.APPROVE);
         var declined = command(UUID.randomUUID(), Scenario.DECLINE);

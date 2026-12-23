@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,6 +30,26 @@ class OrderApiTest extends PostgresIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired private ObjectMapper mapper;
+
+    @Test
+    void listsOrdersWithBoundsAndCountsPersistedStatuses() throws Exception {
+        var key = UUID.randomUUID().toString();
+        var created = send(key, BODY);
+        var orderId = id(created.body());
+        assertThat(send(key, BODY).body()).isEqualTo(created.body());
+        var page = get("/orders?page=0&size=100");
+        assertThat(page.statusCode()).isEqualTo(200);
+        var json = mapper.readTree(page.body());
+        assertThat(json.path("page").asInt()).isZero();
+        assertThat(json.path("size").asInt()).isEqualTo(100);
+        assertThat(json.path("total").asLong()).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM orders", Long.class));
+        assertThat(page.body()).contains(orderId);
+        assertThat(get("/orders?page=0&size=1").body()).contains("\"size\":1");
+        assertThat(get("/orders?page=-1").statusCode()).isEqualTo(400);
+        assertThat(get("/orders?size=101").statusCode()).isEqualTo(400);
+        assertThat(get("/orders/summary").body()).contains("\"PENDING\"");
+    }
 
     @Test
     void createsReadsAndReplaysAnOrder() throws Exception {
@@ -76,6 +97,12 @@ class OrderApiTest extends PostgresIntegrationTest {
     private HttpResponse<String> send(String key, String body) throws Exception {
         try (var client = HttpClient.newHttpClient()) {
             return client.send(request(key, body), HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            return client.send(HttpRequest.newBuilder(uri(path)).GET().build(), HttpResponse.BodyHandlers.ofString());
         }
     }
 

@@ -80,8 +80,10 @@ Payment consumes `ProcessPayment` from `payment.commands.v1` and publishes resul
 
 ## Roadmap
 
-The [Web workspace guide](docs/web-foundation.md) explains the React and TypeScript development setup, service health dashboard and local API proxy.
+The [Web workspace guide](docs/web-foundation.md) explains the React and TypeScript setup, operations dashboard, order creation and tracking, inventory and simulated payment views. See the [OpenAPI contract](docs/contracts/operations.openapi.yaml) for service endpoints.
 
-The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. [Performance benchmarks](docs/performance.md) include reproducible k6 workloads and local results. An operational dashboard is planned.
+For local web development, set `$env:ORDER_HOST_PORT = '18080'`, run `docker compose up -d --build`, then run `npm.cmd ci` and `npm.cmd run dev` from `apps/web`.
+
+The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. [Performance benchmarks](docs/performance.md) include reproducible k6 workloads and local results. A live saga timeline is planned.
 
 This project uses synthetic data for learning and is not a production payment platform.

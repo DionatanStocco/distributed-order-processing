@@ -107,6 +107,21 @@ a { color: inherit; text-decoration: none; }
 .shortcut-arrow { color: #a2602c; flex: none; }
 .surface { padding: 22px; }
 .spaced { margin-top: 18px; }
+.panel-title { margin: 0 0 8px; font-size: 21px; font-weight: 680; letter-spacing: -.035em; }
+.panel-description { margin: 4px 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.form-grid label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; }
+.form-grid input, .form-grid select { min-width: 0; width: 100%; border: 1px solid #d8c9ba; border-radius: 8px; background: white; color: #211e1b; padding: 10px 12px; }
+.form-grid :disabled { background: #f3eee9; color: #786b60; }
+.form-actions, .pagination, .pagination > div, .view-tabs { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.form-actions { margin-top: 15px; }
+.pagination { justify-content: space-between; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.view-tabs { margin-bottom: 14px; }
+.view-tabs a { padding: 8px 13px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.view-tabs a.selected { background: #30221a; color: #ffb16b; border-color: #59331c; }
+.record-link { color: #a84a09; text-decoration: underline; text-underline-offset: 3px; }
+.metric-card { min-height: 85px; }
+.metric-card strong { display: block; font-size: 24px; color: #a84a09; }
 .lookup-form label { display: block; font-size: 13px; font-weight: 650; margin-bottom: 8px; }
 .input-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .input-row input { flex: 1; min-width: min(250px, 100%); border: 1px solid #d8c9ba; border-radius: 8px; background: #fff; padding: 10px 12px; }
@@ -145,6 +160,7 @@ th { background: #f8f2ec; }
   .environment { margin-left: auto; }
 }
 @media (max-width: 600px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .content { padding: 25px 17px 40px; }
   .topbar { padding: 0 16px; }
   .breadcrumb span, .breadcrumb svg { display: none; }

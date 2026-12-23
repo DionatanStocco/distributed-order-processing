@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: Distributed order operations
+  version: 1.0.0
+  description: Local service contracts. Each service owns its database.
+servers:
+  - url: http://localhost:18080
+    description: Order service with ORDER_HOST_PORT set to 18080
+paths:
+  /orders:
+    get:
+      summary: List orders, newest first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Order summaries
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/OrderSummary' }
+        '400': { description: Invalid pagination }
+    post:
+      summary: Create or replay an order
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency, items]
+              properties:
+                currency: { type: string, enum: [BRL, USD, EUR] }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/OrderItem' }
+      responses:
+        '202':
+          description: Accepted order or previous result for the same key and payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { description: Invalid request }
+        '409': { description: Key already used with a different payload }
+  /orders/summary:
+    get:
+      summary: Count orders by status
+      responses:
+        '200': { $ref: '#/components/responses/Counts' }
+  /orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: Retrieve an order
+      responses:
+        '200':
+          description: Order details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404': { description: Order not found }
+  /inventory/stock:
+    servers: [{ url: 'http://localhost:8083' }]
+    get:
+      summary: List stock by SKU
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Stock page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            sku: { type: string }
+                            available: { type: integer }
+        '400': { description: Invalid pagination }
+  /inventory/reservations:
+    servers: [{ url: 'http://localhost:8083' }]
+    get:
+      summary: List reservations, most recently updated first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Reservation page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            orderId: { type: string, format: uuid }
+                            status: { type: string, enum: [NEW, RESERVED, REJECTED, RELEASED] }
+                            updatedAt: { type: string, format: date-time }
+        '400': { description: Invalid pagination }
+  /inventory/summary:
+    servers: [{ url: 'http://localhost:8083' }]
+    get:
+      summary: Count SKUs, available units and reservations
+      responses:
+        '200':
+          description: Inventory totals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  skuCount: { type: integer }
+                  availableUnits: { type: integer }
+                  reservationCount: { type: integer }
+  /payments:
+    servers: [{ url: 'http://localhost:8084' }]
+    get:
+      summary: List simulated payment operations
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Payment page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/Payment' }
+        '400': { description: Invalid pagination }
+  /payments/summary:
+    servers: [{ url: 'http://localhost:8084' }]
+    get:
+      summary: Count payment operations by status
+      responses:
+        '200': { $ref: '#/components/responses/Counts' }
+  /payments/{orderId}:
+    servers: [{ url: 'http://localhost:8084' }]
+    parameters:
+      - in: path
+        name: orderId
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: Retrieve a simulated payment by order
+      responses:
+        '200':
+          description: Payment operation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '404': { description: Payment not found }
+components:
+  parameters:
+    Page:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
+    Size:
+      in: query
+      name: size
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Counts:
+      description: Counts keyed by existing status
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: { type: integer }
+  schemas:
+    Page:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items: { type: array, items: {} }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer, format: int64 }
+    OrderItem:
+      type: object
+      required: [sku, quantity, unitPrice]
+      properties:
+        sku: { type: string, pattern: '^[A-Z0-9_-]{1,64}$' }
+        quantity: { type: integer, minimum: 1, maximum: 1000 }
+        unitPrice: { type: number, minimum: 0.01, multipleOf: 0.01 }
+    OrderSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [PENDING, INVENTORY_RESERVED, PAYMENT_PENDING, CONFIRMED, REJECTED, COMPENSATING, CANCELLED]
+        currency: { type: string, enum: [BRL, USD, EUR] }
+        total: { type: number }
+        createdAt: { type: string, format: date-time }
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/OrderItem' }
+    Payment:
+      type: object
+      properties:
+        operationId: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        amount: { type: number }
+        currency: { type: string }
+        status: { type: string, enum: [APPROVED, DECLINED, RETRY_PENDING] }
+        attempts: { type: integer }
+        updatedAt: { type: string, format: date-time }

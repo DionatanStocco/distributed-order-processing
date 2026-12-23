@@ -23,6 +23,14 @@ export default defineConfig(({ mode }) => {
       target: `http://127.0.0.1:${orderPort}`,
       rewrite: (path: string) => path.replace(/^\/api/, ''),
     },
+    '/api/inventory': {
+      target: 'http://127.0.0.1:8083',
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
+    '/api/payments': {
+      target: 'http://127.0.0.1:8084',
+      rewrite: (path: string) => path.replace(/^\/api/, ''),
+    },
   }
   return {
     plugins: [react(), tailwindcss()],

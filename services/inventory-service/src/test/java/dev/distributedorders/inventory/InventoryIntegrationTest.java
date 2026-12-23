@@ -5,6 +5,10 @@ import dev.distributedorders.inventory.InventoryMessages.Item;
 import dev.distributedorders.inventory.InventoryMessages.Payload;
 import dev.distributedorders.inventory.InventoryMessages.Source;
 import java.time.Duration;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -38,7 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"inventory.outbox.enabled=false", "spring.datasource.hikari.connection-timeout=2000"})
 class InventoryIntegrationTest {
     private static final AtomicLong OFFSET = new AtomicLong();
@@ -77,6 +82,30 @@ class InventoryIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired KafkaTemplate<String, String> kafka;
     @Autowired ObjectMapper mapper;
+    @LocalServerPort int port;
+
+    @Test
+    void listsPersistedStockAndReservationsWithBounds() throws Exception {
+        var order = UUID.randomUUID();
+        process(reserve(order, new Item("BOOK_1", 2)));
+        var stock = get("/inventory/stock?page=0&size=2");
+        assertThat(stock.statusCode()).isEqualTo(200);
+        var page = mapper.readTree(stock.body());
+        assertThat(page.path("items").size()).isEqualTo(2);
+        assertThat(page.path("total").asLong()).isEqualTo(3);
+        assertThat(get("/inventory/stock?page=1&size=2").statusCode()).isEqualTo(200);
+        assertThat(get("/inventory/reservations").body()).contains(order.toString(), "\"RESERVED\"");
+        assertThat(get("/inventory/summary").body()).contains("\"availableUnits\":173", "\"reservationCount\":1");
+        assertThat(get("/inventory/stock?size=101").statusCode()).isEqualTo(400);
+        assertThat(get("/inventory/reservations?page=-1").statusCode()).isEqualTo(400);
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+        }
+    }
 
     @BeforeEach
     void resetIsolatedDatabase() {

@@ -4,7 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Search } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/states'
-import { getOrder, orderKey } from '../lib/api'
+import { getOrder, listOrders, orderKey } from '../lib/api'
+import { OrderForm } from '../components/order-form'
+import { PagedTable } from '../components/paged-table'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -18,7 +20,8 @@ export function OrdersPage() {
     navigate(`/orders/${id.trim()}`)
   }
   return <><div className="page-heading"><div className="eyebrow">WORKSPACE / ORDERS</div>
-    <h1>Orders</h1><p>Find an existing order by its identifier.</p></div>
+    <h1>Orders</h1><p>Create orders and inspect their processing status.</p></div>
+    <OrderForm />
     <section className="surface"><form className="lookup-form" onSubmit={submit}>
       <label htmlFor="order-id">Order ID</label><div className="input-row">
         <input id="order-id" value={id} onChange={event => { setId(event.target.value); setError('') }}
@@ -27,16 +30,21 @@ export function OrdersPage() {
         <Button type="submit"><Search size={16} /> Find order</Button></div>
       {error && <p id="order-id-error" className="field-error" role="alert">{error}</p>}
     </form></section>
-    <div className="surface spaced"><EmptyState title="Order list unavailable">
-      A paginated order list will appear when the corresponding API is available.
-    </EmptyState></div>
+    <PagedTable title="Recent orders" queryKey={['orders', 'list']} fetchPage={listOrders} rowKey={o => o.id}
+      columns={[
+        { label: 'Order', render: o => <Link className="record-link mono" to={`/orders/${o.id}`}>{o.id}</Link> },
+        { label: 'Status', render: o => o.status.replaceAll('_', ' ') },
+        { label: 'Total', render: o => `${o.currency} ${o.total.toFixed(2)}` },
+        { label: 'Created', render: o => new Date(o.createdAt).toLocaleString() },
+      ]} />
   </>
 }
 
 export function OrderPage() {
   const { id = '' } = useParams()
   const valid = uuid.test(id)
-  const query = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal), enabled: valid })
+  const query = useQuery({ queryKey: orderKey(id), queryFn: ({ signal }) => getOrder(id, signal), enabled: valid,
+    refetchInterval: q => q.state.data && ['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(q.state.data.status) ? false : 3000 })
   return <><Button asChild variant="ghost" size="sm"><Link to="/orders"><ArrowLeft size={16} /> Orders</Link></Button>
     <div className="page-heading"><div className="eyebrow">WORKSPACE / ORDER DETAILS</div>
       <h1>Order details</h1><p className="mono">{id}</p></div>
@@ -59,8 +67,6 @@ export function OrderPage() {
 }
 
 const descriptions = {
-  inventory: ['Inventory', 'Inspect stock levels and reservations.', 'Inventory read APIs are planned for a later stage.'],
-  payments: ['Payments', 'Inspect simulated payment operations.', 'A payment list API is planned for a later stage.'],
   sagas: ['Saga monitor', 'Follow order workflow transitions.', 'Persisted transition views are planned for a later stage.'],
 } as const
 
