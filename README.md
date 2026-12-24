@@ -1,93 +1,128 @@
 # Distributed Order Processing
 
-An educational order processing platform exploring reliable asynchronous workflows, inventory reservation and simulated payments.
+An educational, event-driven order platform with inventory reservations, simulated payments and a live operations workspace. It demonstrates how independently owned databases, Kafka messaging and compensating actions handle partial failures.
 
-## Current status
+![Operations overview showing live service health and processing totals](docs/images/operations-dashboard.png)
 
-The order service accepts orders and coordinates a persisted saga through Kafka. Inventory reserves or releases stock, and the payment simulator approves, declines or retries a simulated payment. Each service owns its database. Terminal order events trigger a simulated notification delivery record.
+## What works
+
+- Submit orders with idempotency keys and track their persisted Saga history.
+- Reserve inventory atomically, simulate payment approval or rejection, and release stock after a rejected payment.
+- Publish through transactional outboxes, deduplicate incoming events and recover failed messages through bounded retries and dead-letter topics.
+- Inspect orders, stock, payments and service health in a React workspace. Saga updates use server-sent events with snapshot recovery and bounded polling.
+- Inspect engineering telemetry in Grafana, Prometheus and Tempo.
+
+This is a local learning system with synthetic data. Payments and notifications are simulated. It has no production authentication, authorization or TLS.
 
 ## Architecture
 
-The order service owns the order database and publishes `OrderSubmitted` events through a polling outbox. The target architecture uses Kafka to exchange commands and outcomes with inventory and payment services. See [ADR 0001](docs/adr/0001-service-architecture.md) and [Outbox operations](docs/outbox.md).
-
-## Getting started
-
-Requirements are JDK 21, Docker with Compose, and an internet connection for the first Maven build.
-
-Start PostgreSQL and Kafka before running the order application locally. Compose also creates the event topics.
-
-Compose uses the project name `distributed-order-processing`. Older runs made under the default name `project` retain their original volumes. Stop any old containers using the same host ports before starting this stack. Existing volumes are not migrated automatically.
-
-If port 9092 is occupied, set `$env:KAFKA_HOST_PORT='19092'` in PowerShell before starting Compose. For applications running directly on the host, also set `$env:KAFKA_BOOTSTRAP_SERVERS='localhost:19092'`. Compose services continue to use `kafka:19092` internally.
-
-```bash
-docker compose up -d postgres kafka kafka-init
+```mermaid
+flowchart LR
+  Browser[Operations workspace] --> Proxy[Nginx web proxy]
+  Proxy --> Orders[Order service / Saga]
+  Proxy --> Inventory[Inventory service]
+  Proxy --> Payments[Payment simulator]
+  Orders --> ODB[(Order PostgreSQL)]
+  Inventory --> IDB[(Inventory PostgreSQL)]
+  Payments --> PDB[(Payment PostgreSQL)]
+  Orders <--> Kafka[Kafka]
+  Inventory <--> Kafka
+  Payments <--> Kafka
+  Kafka --> Notifications[Notification consumer in order service]
 ```
 
-To run the inventory service in a separate terminal, start its database with `docker compose up -d inventory-postgres` and run `sh ./mvnw -pl services/inventory-service spring-boot:run` on Linux or macOS. On Windows use `.\mvnw.cmd -pl services/inventory-service spring-boot:run`. Alternatively, `docker compose up --build` starts both services and their dependencies.
+The order service coordinates the workflow. Inventory and payment services own their data and exchange commands and outcomes through Kafka. Each service commits its business changes and outbox records locally. See [service ownership](docs/adr/0001-service-architecture.md), [delivery and compensation](docs/adr/0002-delivery-and-compensation.md) and [web boundary](docs/adr/0003-web-boundary.md).
 
-On Linux or macOS, run:
+## Quickstart
 
-```bash
-sh ./mvnw verify
-sh ./mvnw -pl services/order-service spring-boot:run
-```
+Install Docker with Compose and ensure the host ports in `compose.yml` are free. The first build downloads images and dependencies. Java and Node are only needed for local development and tests.
 
-On Windows PowerShell, run:
+From the repository root in PowerShell:
 
 ```powershell
-.\mvnw.cmd verify
-.\mvnw.cmd -pl services/order-service spring-boot:run
+$env:ORDER_HOST_PORT = '18080'
+docker compose up -d --build
+docker compose ps
+Invoke-RestMethod http://localhost:18080/operations/health
 ```
 
-In another terminal, request `http://localhost:8080/actuator/health`. The expected response is `{"status":"UP"}`. Stop the service with Ctrl+C.
+Open [the operations workspace](http://localhost:3001). Service health should report `UP`. Grafana is at [localhost:3000](http://localhost:3000) and uses the local credentials documented in [Observability](docs/observability.md).
 
-Alternatively, start the full application with `docker compose up --build`. Stop containers with `docker compose down`. The database volume is retained. Compose binds ports to the local machine.
+If port 9092 is occupied, set `$env:KAFKA_HOST_PORT = '19092'` before starting. Use `WEB_HOST_PORT`, `GRAFANA_HOST_PORT`, `PROMETHEUS_HOST_PORT`, `TEMPO_HOST_PORT` and `OTLP_HOST_PORT` to change their respective host ports. Keep environment overrides in the same shell. Other database and service ports are listed in Compose.
 
-## Order API
+Stop the stack with `docker compose down`. Database volumes are retained. Avoid `down --volumes` when you need the data.
 
-Send a request with a unique `Idempotency-Key` header.
+### Try approval and compensation
 
-```bash
-curl -i http://localhost:8080/orders \
-  -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: demo-order-001' \
-  -d '{"currency":"BRL","items":[{"sku":"BOOK_1","quantity":2,"unitPrice":19.90}]}'
-```
+1. In **Orders**, submit a synthetic order for `BOOK_1` and open **View saga timeline**. The order should reach `CONFIRMED`.
+2. To enable failure simulation locally, run `docker compose -f compose.yml -f compose.demo.yml up -d --build order-service`.
+3. Create another order with **Demo payment scenario → DECLINE**. Its timeline should show `COMPENSATING` then `CANCELLED`. Check **Inventory** to see the released stock.
+4. Disable the demo with `docker compose up -d --build order-service`.
 
-In PowerShell, use the following request.
+The default profile rejects demo scenario headers. The demo profile permits only the documented per-order scenarios. See [Saga monitor](docs/saga-monitor.md) for retry behavior and stream limits.
+
+## API walkthrough
+
+Create and replay an order with the same key and body:
 
 ```powershell
+$key = [guid]::NewGuid().ToString()
 $body = '{"currency":"BRL","items":[{"sku":"BOOK_1","quantity":2,"unitPrice":19.90}]}'
-Invoke-RestMethod -Method Post -Uri http://localhost:8080/orders -Headers @{ 'Idempotency-Key' = 'demo-order-001' } -ContentType 'application/json' -Body $body
+$headers = @{ 'Idempotency-Key' = $key }
+$order = Invoke-RestMethod -Method Post -Uri http://localhost:18080/orders -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Method Post -Uri http://localhost:18080/orders -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod "http://localhost:18080/orders/$($order.id)/saga"
 ```
 
-The response is `202 Accepted` with a `Location` header pointing to `/orders/{id}`. Use `GET /orders/{id}` to retrieve the order. Repeating the same key and payload returns the same order. Reusing the key with a different payload returns `409 Conflict`. Invalid requests return `400` and unknown IDs return `404`.
+The first request returns HTTP 202. Replaying returns the same order ID. Reusing the key with different details returns 409. For a declined payment, enable the demo profile above and run `./scripts/test-saga.ps1 -Scenario DECLINE -ExpectedStatus CANCELLED` with `ORDER_HOST_PORT` set.
 
-Keys are global within this local demo. Items must have unique uppercase SKUs, quantities from 1 to 1000 and positive prices with at most two decimal places. Supported currencies are BRL, USD and EUR. Database connection settings can be overridden with `ORDER_DB_URL`, `ORDER_DB_USER` and `ORDER_DB_PASSWORD`.
+See the [OpenAPI contract](docs/contracts/operations.openapi.yaml) and [web API guide](docs/web-foundation.md) for endpoints and pagination.
 
-## Testing
+## Reliability and limits
 
-The Maven `verify` command runs HTTP, PostgreSQL and Kafka integration tests. Testcontainers requires a working Docker runtime. GitHub Actions runs the same build with Java 21. For the HTTP tests, an isolated external database can be configured with `TEST_DATABASE_URL`, `TEST_DATABASE_USER` and `TEST_DATABASE_PASSWORD`. The Kafka tests still use containers.
+Delivery is at least once. A relay can publish and crash before marking an outbox row sent, so consumers deduplicate events and protect business operations with unique records. Each service uses local transactions. Cross-service state converges asynchronously.
 
-## Events
+A declined payment requests inventory release. Cancellation is recorded after release is confirmed. An ambiguous payment remains pending while the reconciler checks the payment service. Persistent failures can require operator intervention. Browser streams are best effort and recover from persisted snapshots.
 
-`OrderSubmitted` version 1 is sent to `orders.submitted.v1` with the order ID as the Kafka key. See the [JSON schema](docs/contracts/order-submitted-v1.schema.json). Publication can be repeated after a crash. Consumers must deduplicate using `eventId` and protect their own business operations.
+The demo uses loopback bindings and local credentials. Do not expose it to the internet. Production would require identity, authorization, encrypted transport, secret management, operational controls and stronger deployment isolation. See the [recovery runbook](docs/failure-recovery.md).
 
-Inventory consumes `ReserveInventory` and `ReleaseInventory` from `inventory.commands.v1` and publishes results to `inventory.outcomes.v1`. For a local demonstration, see [Inventory commands](docs/inventory.md).
+## Tests
 
-Payment consumes `ProcessPayment` from `payment.commands.v1` and publishes results to `payment.outcomes.v1`. Its reconciliation endpoint is `GET /payments/{orderId}`. See [Payment simulation](docs/payments.md) for examples.
+With JDK 21 and Docker:
 
-## Roadmap
+```powershell
+.\mvnw.cmd --batch-mode verify
+```
 
-The [Web workspace guide](docs/web-foundation.md) explains the React and TypeScript setup, operations dashboard, order creation and tracking, inventory and simulated payment views. See the [OpenAPI contract](docs/contracts/operations.openapi.yaml) for service endpoints.
+With Node 22 and npm, from `apps/web`:
 
-The [Saga monitor guide](docs/saga-monitor.md) covers persisted timelines, SSE recovery and the opt-in demo profile for payment rejection and retry scenarios.
+```powershell
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run test
+npm.cmd run build
+```
 
-For local web development, set `$env:ORDER_HOST_PORT = '18080'`, run `docker compose up -d --build`, then run `npm.cmd ci` and `npm.cmd run dev` from `apps/web`.
+The [browser testing guide](docs/web-testing.md) starts a separate Compose project and runs Playwright against real services. It covers approval, duplicate requests, compensation, stream recovery, unavailable APIs and keyboard accessibility. GitHub Actions is configured to run the builds and browser checks on pushes and pull requests.
 
-The full Compose stack also serves the static operations workspace at `http://localhost:3001`. The web container proxies API requests to the internal services and supports direct navigation to SPA routes. See [Web integration testing](docs/web-testing.md) for isolated browser tests and demo setup.
+## Observability and performance
 
-The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. [Performance benchmarks](docs/performance.md) include reproducible k6 workloads and local results.
+The operations workspace shows business workflows. Grafana shows engineering telemetry. Use the [observability guide](docs/observability.md) for dashboards, traces and logs. The [performance guide](docs/performance.md) records local k6 measurements, the test environment and limitations. Those short runs do not establish production capacity.
 
-This project uses synthetic data for learning and is not a production payment platform.
+## Repository guide
+
+| Path | Purpose |
+| --- | --- |
+| `services/` | Order, inventory and payment services |
+| `libraries/` | Shared messaging recovery and observability infrastructure |
+| `apps/web/` | React, TypeScript, tests and static web proxy |
+| `observability/` | Grafana, Prometheus and Tempo configuration |
+| `scripts/` and `benchmarks/` | Local demonstrations and k6 workloads |
+| `docs/` | Architecture decisions, contracts and runbooks |
+
+For setup failures, check `docker compose ps` and `docker compose logs kafka-init order-service inventory-service payment-service web`. Port conflicts usually require stopping the conflicting local stack or changing the supported host-port overrides. See [web testing](docs/web-testing.md) and [Saga operations](docs/saga.md) for diagnosis.
+
+## License
+
+[MIT](LICENSE)
