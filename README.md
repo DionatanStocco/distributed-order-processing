@@ -86,6 +86,8 @@ The [Saga monitor guide](docs/saga-monitor.md) covers persisted timelines, SSE r
 
 For local web development, set `$env:ORDER_HOST_PORT = '18080'`, run `docker compose up -d --build`, then run `npm.cmd ci` and `npm.cmd run dev` from `apps/web`.
 
-The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. [Performance benchmarks](docs/performance.md) include reproducible k6 workloads and local results. A live saga timeline is planned.
+The full Compose stack also serves the static operations workspace at `http://localhost:3001`. The web container proxies API requests to the internal services and supports direct navigation to SPA routes. See [Web integration testing](docs/web-testing.md) for isolated browser tests and demo setup.
+
+The [Saga guide](docs/saga.md) explains transitions, compensation, reconciliation and local testing. The [Recovery runbook](docs/failure-recovery.md) covers bounded retries, dead letters, audited replay and stalled workflows. The [Observability guide](docs/observability.md) covers Prometheus, Grafana, Tempo and structured logs. [Performance benchmarks](docs/performance.md) include reproducible k6 workloads and local results.
 
 This project uses synthetic data for learning and is not a production payment platform.

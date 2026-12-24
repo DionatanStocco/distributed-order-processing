@@ -25,3 +25,9 @@ The order outbox uses a configurable 100 ms polling delay after a bounded batch.
 The web workspace lives in `apps/web`. React Router owns navigation and TanStack Query manages server state. Vite proxies local health and operations requests through the same origin. Each service serves its own paginated reads and status totals. The browser never connects to service databases or collects card details. The [Web workspace guide](../web-foundation.md) describes the contracts and deployment boundaries.
 
 The order service exposes persisted saga transitions through an order-scoped snapshot and SSE stream. Reconnection sends a fresh snapshot, and the browser deduplicates by sequence with bounded polling as a fallback. Demo scenarios are allowlisted per order and require the explicit demo profile. See [Saga monitor](../saga-monitor.md).
+
+## Web deployment and testing
+
+The operations SPA is built into a static Nginx image. The same-origin proxy routes API requests to the owning services and streams saga events without buffering. SPA routes fall back to the application entry point. Compose binds the web port to the local host.
+
+Component tests use a simulated DOM for focused interactions. Browser integration tests use a dedicated Compose project, real services and synthetic data. The demo profile is enabled only for that test stack. See [Web integration testing](../web-testing.md) for setup and cleanup.

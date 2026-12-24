@@ -1,0 +1,24 @@
+# Isolate browser tests from host ports used by other local stacks.
+services:
+  order-service:
+    ports: !reset []
+    environment:
+      OUTBOX_RELAY_DELAY_MS: 3000
+  postgres:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  inventory-service:
+    ports: !reset []
+  inventory-postgres:
+    ports: !reset []
+  payment-service:
+    ports: !reset []
+  payment-postgres:
+    ports: !reset []
+  prometheus:
+    ports: !reset []
+  tempo:
+    ports: !reset []
+  grafana:
+    ports: !reset []

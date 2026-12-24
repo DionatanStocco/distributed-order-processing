@@ -1,5 +1,19 @@
 name: distributed-order-processing
 services:
+  web:
+    build:
+      context: ./apps/web
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3001}:8080"
+    depends_on:
+      - order-service
+      - inventory-service
+      - payment-service
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   order-service:
     build:
       context: .
@@ -56,8 +70,9 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: false
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 --list >/dev/null 2>&1"]
-      interval: 10s
-      timeout: 10s
+      interval: 30s
+      timeout: 30s
+      start_period: 15s
       retries: 15
   kafka-init:
     image: apache/kafka:4.0.2
@@ -67,15 +82,19 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic orders.submitted.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.commands.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic inventory.outcomes.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.commands.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic payment.outcomes.v1 --partitions 3 --replication-factor 1 &&
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic orders.outcomes.v1 --partitions 3 --replication-factor 1 &&
-        for topic in orders.submitted.v1 inventory.commands.v1 inventory.outcomes.v1 payment.commands.v1 payment.outcomes.v1 orders.outcomes.v1; do
-          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic "$$topic.dlt" --partitions 3 --replication-factor 1 || exit 1;
-        done
+        set -e
+        topics="orders.submitted.v1 inventory.commands.v1 inventory.outcomes.v1 payment.commands.v1 payment.outcomes.v1 orders.outcomes.v1"
+        create_topic() {
+          for attempt in 1 2 3 4 5; do
+            if /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic "$$1" --partitions 3 --replication-factor 1; then
+              return 0
+            fi
+            sleep 2
+          done
+          return 1
+        }
+        for topic in $$topics; do create_topic "$$topic"; done
+        for topic in $$topics; do create_topic "$$topic.dlt"; done
   inventory-service:
     build:
       context: .
